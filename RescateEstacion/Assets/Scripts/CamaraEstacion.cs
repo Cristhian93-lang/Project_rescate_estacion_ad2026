@@ -14,13 +14,13 @@ public class CamaraEstacion : MonoBehaviour
 {
     [Header("Vista")]
     [Tooltip("Grados hacia abajo: 90 = completamente desde arriba, 0 = de frente.")]
-    [Range(30f, 90f)] public float inclinacion = 45f;
+    [Range(30f, 90f)] public float inclinacion = 55f;
     [Tooltip("Desactívalo para usar cámara ortográfica (sin perspectiva) con la misma inclinación.")]
     public bool usarPerspectiva = true;
     public float campoDeVision = 40f;
 
     [Header("Punto al que mira (centro de la estación)")]
-    public Vector3 objetivo = new Vector3(4.5f, 0f, -3.9f);
+    public Vector3 objetivo = new Vector3(4.5f, 0f, -3.6f);
     public float distancia = 12f;
 
     [Header("Controles")]

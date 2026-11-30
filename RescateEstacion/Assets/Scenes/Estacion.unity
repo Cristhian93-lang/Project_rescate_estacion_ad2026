@@ -333,10 +333,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07e8b45d1b888467e80bc3bc99d0aa54, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CamaraEstacion
-  inclinacion: 45
+  inclinacion: 55
   usarPerspectiva: 1
   campoDeVision: 40
-  objetivo: {x: 4.5, y: 0, z: -3.9}
+  objetivo: {x: 4.5, y: 0, z: -3.6}
   distancia: 12
   velocidad: 6
   velocidadZoom: 2

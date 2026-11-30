@@ -37,6 +37,8 @@ public class HUDController : MonoBehaviour
     private readonly float[] velocidades = { 1f, 2f, 4f };
     private int indiceVelocidad = 0;
     private bool corriendo = false;
+    private GameObject panelMensaje;
+    private TMP_Text textoMensaje;
 
     // Lo que lee ClienteServidor para saber si pedir turnos, qué tan rápido y con qué estrategia.
     public bool Corriendo => corriendo;
@@ -96,6 +98,36 @@ public class HUDController : MonoBehaviour
         float pct = (float)n / MaxDanio;
         danioText.color = pct >= 0.75f ? colorPeligro : (pct >= 0.5f ? colorAlerta : colorNormal);
         if (danioBar != null) danioBar.value = n;
+    }
+
+    /// <summary>
+    /// Muestra un mensaje grande al centro (fin de partida). Se crea desde código
+    /// para no tener que modificar el prefab del HUD.
+    /// </summary>
+    public void MostrarMensaje(string texto, bool esVictoria)
+    {
+        if (panelMensaje == null)
+        {
+            panelMensaje = new GameObject("MensajeFinal", typeof(RectTransform), typeof(Image));
+            panelMensaje.transform.SetParent(transform, false);
+            RectTransform panel = panelMensaje.GetComponent<RectTransform>();
+            panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.sizeDelta = new Vector2(900f, 260f);
+            panelMensaje.GetComponent<Image>().color = new Color(0.02f, 0.06f, 0.09f, 0.85f);
+
+            GameObject hijo = new GameObject("Texto", typeof(RectTransform));
+            hijo.transform.SetParent(panelMensaje.transform, false);
+            RectTransform caja = hijo.GetComponent<RectTransform>();
+            caja.anchorMin = Vector2.zero;
+            caja.anchorMax = Vector2.one;
+            caja.offsetMin = caja.offsetMax = Vector2.zero;
+            textoMensaje = hijo.AddComponent<TextMeshProUGUI>();
+            textoMensaje.alignment = TextAlignmentOptions.Center;
+            textoMensaje.fontSize = 52;
+        }
+        textoMensaje.text = texto + "\n<size=60%>Presiona Iniciar para jugar otra</size>";
+        textoMensaje.color = esVictoria ? new Color(0.22f, 0.83f, 0.93f) : colorPeligro;   // cian o rojo
+        panelMensaje.SetActive(true);
     }
 
     /// <summary>Pausa desde código (partida terminada o sin conexión al servidor).</summary>

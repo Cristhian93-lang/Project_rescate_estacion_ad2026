@@ -1,9 +1,12 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Dibuja en la escena el estado que manda el servidor: escuadrón, pilotos escoltados,
-/// esporas, criaturas, señales, compuertas, muros dañados y el HUD.
+/// Dibuja en la escena lo que manda el servidor en cada turno.
+/// Primero reproduce los eventos en orden (el agente camina celda por celda, abre compuertas,
+/// quita criaturas, eclosiones...) y al final sincroniza todo con el estado completo,
+/// por si algo no venía en los eventos (por ejemplo, muros dañados por una eclosión).
 /// Usa los prefabs y las coordenadas de ConstructorEstacion (fila, col).
 /// </summary>
 public class VisualizadorEstado : MonoBehaviour
@@ -15,8 +18,14 @@ public class VisualizadorEstado : MonoBehaviour
     public GameObject prefabCompuertaAbierta;
     public GameObject prefabParedDanada;
 
-    [Tooltip("Celdas por segundo al caminar de una celda a otra.")]
+    [Header("Tiempos (a velocidad x1)")]
+    [Tooltip("Celdas por segundo al caminar.")]
     public float velocidadMovimiento = 3f;
+    [Tooltip("Segundos de pausa después de cada evento que no es caminar.")]
+    public float pausaEvento = 0.25f;
+
+    /// <summary>True mientras se reproduce un turno. ClienteServidor espera a que termine.</summary>
+    public bool Ocupado { get; private set; }
 
     // Lo que hay en la escena, guardado por id o por celda ("fila,col").
     private readonly Dictionary<int, GameObject> agentes = new Dictionary<int, GameObject>();
@@ -32,6 +41,8 @@ public class VisualizadorEstado : MonoBehaviour
     private Transform raizEscuadron, raizAliens, raizSenales;
     private bool primeraVez = true;
 
+    float Velocidad => hud != null ? hud.Velocidad : 1f;
+
     public void Aplicar(EstadoJuego estado)
     {
         if (primeraVez)
@@ -44,171 +55,312 @@ public class VisualizadorEstado : MonoBehaviour
             raizEscuadron.SetParent(estacion.transform, false);
             primeraVez = false;
         }
-
-        hud.SetTurno(estado.turno);
-        hud.SetRescatados(estado.rescatados);
-        hud.SetPerdidos(estado.perdidos);
-        hud.SetDanio(estado.danio);
-
-        ActualizarAgentes(estado.agentes);
-        ActualizarAliens(estado.aliens);
-        ActualizarSenales(estado.senales);
-        ActualizarCompuertas(estado.compuertas);
-        ActualizarMuros(estado.muros_danados);
-
-        foreach (EventoDatos e in estado.eventos)
-            Debug.Log($"[Turno {estado.turno}] {e.tipo} agente {e.agente} en ({e.fila}, {e.col})");
+        StartCoroutine(Reproducir(estado));
     }
 
-    // Los agentes caminan suavemente hacia su celda nueva.
+    // ============================================================ reproducción del turno
+    IEnumerator Reproducir(EstadoJuego estado)
+    {
+        Ocupado = true;
+
+        // Los agentes que aún no existen (turno 0) se crean antes de los eventos.
+        CrearAgentesFaltantes(estado.agentes);
+
+        if (estado.eventos != null)
+            foreach (EventoDatos e in estado.eventos)
+                yield return ReproducirEvento(e, estado);
+
+        Sincronizar(estado);
+        yield return EsperarLlegada();
+        Ocupado = false;
+    }
+
+    IEnumerator ReproducirEvento(EventoDatos e, EstadoJuego estado)
+    {
+        Debug.Log($"[Turno {estado.turno}] {e.tipo} agente {e.agente} en ({e.fila}, {e.col})");
+
+        switch (e.tipo)
+        {
+            case "mover":
+                if (agentes.ContainsKey(e.agente))
+                {
+                    destinos[e.agente] = PosicionAgente(e.agente, e.fila, e.col);
+                    yield return EsperarLlegada();
+                }
+                yield break;                         // caminar no lleva pausa extra
+
+            case "terminar_turno":
+                yield break;
+
+            case "derribado":
+                if (agentes.ContainsKey(e.agente))
+                {
+                    Destello(agentes[e.agente].transform.position, new Color(1f, 0.2f, 0.2f));
+                    Vector3 enfermeria = PosicionAgente(e.agente, e.fila2, e.col2);
+                    agentes[e.agente].transform.position = enfermeria;   // aparece en la enfermería
+                    destinos[e.agente] = enfermeria;
+                    PonerEscolta(e.agente, false);
+                }
+                break;
+
+            case "abrir_compuerta":
+                CambiarCompuerta(ClaveEntre(e.fila, e.col, e.fila2, e.col2), "abierta");
+                break;
+
+            case "cerrar_compuerta":
+                CambiarCompuerta(ClaveEntre(e.fila, e.col, e.fila2, e.col2), "cerrada");
+                break;
+
+            case "quitar_espora":
+            case "quitar_criatura":
+                PonerAlien(e.fila, e.col, "");
+                break;
+
+            case "criatura_a_espora":
+            case "nueva_espora":
+                PonerAlien(e.fila, e.col, "espora");
+                break;
+
+            case "nueva_criatura":
+                PonerAlien(e.fila, e.col, "criatura");
+                break;
+
+            case "eclosion":
+                Destello(estacion.Celda(e.fila, e.col), new Color(1f, 0.5f, 0.1f), 3f);
+                PonerAlien(e.fila, e.col, "criatura");
+                break;
+
+            case "golpear_muro":
+                string muro = ClaveEntre(e.fila, e.col, e.fila2, e.col2);
+                CambiarMuro(muro, DanioDe(muro) + 1);
+                break;
+
+            case "revelar":
+                // Si era piloto, se queda (o lo escoltan en el siguiente evento); si era traje vacío, se quita.
+                PonerSenal(e.fila, e.col, EsPiloto(estado, e.fila, e.col) ? "piloto" : "");
+                break;
+
+            case "escoltar":
+                PonerSenal(e.fila, e.col, "");
+                PonerEscolta(e.agente, true);
+                break;
+
+            case "rescatar":
+                PonerEscolta(e.agente, false);
+                if (agentes.ContainsKey(e.agente))
+                    Destello(agentes[e.agente].transform.position, new Color(0.3f, 1f, 0.5f));
+                break;
+
+            case "piloto_perdido":
+                PonerSenal(e.fila, e.col, "");
+                Destello(estacion.Celda(e.fila, e.col), new Color(1f, 0.2f, 0.2f));
+                break;
+
+            case "nueva_senal":
+                PonerSenal(e.fila, e.col, "desconocida");
+                break;
+        }
+
+        yield return new WaitForSeconds(pausaEvento / Velocidad);
+    }
+
+    // Espera a que todos los agentes lleguen a su destino (con tiempo máximo por si acaso).
+    IEnumerator EsperarLlegada()
+    {
+        float limite = 5f;
+        while (limite > 0f && AlguienCaminando())
+        {
+            limite -= Time.deltaTime;
+            yield return null;
+        }
+    }
+
+    bool AlguienCaminando()
+    {
+        foreach (KeyValuePair<int, GameObject> par in agentes)
+            if ((destinos[par.Key] - par.Value.transform.position).sqrMagnitude > 0.0001f) return true;
+        return false;
+    }
+
+    // Los agentes caminan hacia su destino y miran hacia donde van.
     void Update()
     {
         foreach (KeyValuePair<int, GameObject> par in agentes)
         {
             Transform t = par.Value.transform;
-            Vector3 destino = destinos[par.Key];
-            Vector3 direccion = destino - t.position;
+            Vector3 direccion = destinos[par.Key] - t.position;
             if (direccion.sqrMagnitude < 0.0001f) continue;
 
-            t.position = Vector3.MoveTowards(t.position, destino, velocidadMovimiento * estacion.tamCelda * Time.deltaTime);
+            float paso = velocidadMovimiento * Velocidad * estacion.tamCelda * Time.deltaTime;
+            t.position = Vector3.MoveTowards(t.position, destinos[par.Key], paso);
             direccion.y = 0f;
             if (direccion.sqrMagnitude > 0.0001f) t.rotation = Quaternion.LookRotation(direccion);
         }
     }
 
-    // ------------------------------------------------------------ escuadrón
-    void ActualizarAgentes(AgenteDatos[] lista)
+    // ============================================================ sincronizar con el estado completo
+    void Sincronizar(EstadoJuego estado)
+    {
+        hud.SetTurno(estado.turno);
+        hud.SetRescatados(estado.rescatados);
+        hud.SetPerdidos(estado.perdidos);
+        hud.SetDanio(estado.danio);
+
+        foreach (AgenteDatos a in estado.agentes)
+        {
+            destinos[a.id] = PosicionAgente(a.id, a.fila, a.col);
+            PonerEscolta(a.id, a.escoltando);
+        }
+
+        // Aliens: los que vienen se ponen; los que no vienen se quitan.
+        HashSet<string> presentes = new HashSet<string>();
+        foreach (AlienDatos a in estado.aliens)
+        {
+            presentes.Add(Clave(a.fila, a.col));
+            PonerAlien(a.fila, a.col, a.tipo);
+        }
+        foreach (string clave in Ausentes(tipoAlien, presentes))
+            PonerAlien(Fila(clave), Col(clave), "");
+
+        presentes.Clear();
+        foreach (SenalDatos s in estado.senales)
+        {
+            presentes.Add(Clave(s.fila, s.col));
+            PonerSenal(s.fila, s.col, s.tipo);
+        }
+        foreach (string clave in Ausentes(tipoSenal, presentes))
+            PonerSenal(Fila(clave), Col(clave), "");
+
+        foreach (CompuertaDatos c in estado.compuertas)
+            CambiarCompuerta(ClaveEntre(c.fila1, c.col1, c.fila2, c.col2), c.estado);
+
+        foreach (MuroDatos m in estado.muros_danados)
+            CambiarMuro(ConstructorEstacion.Clave(m.fila, m.col, m.lado), m.danio);
+    }
+
+    // ============================================================ escuadrón
+    void CrearAgentesFaltantes(AgenteDatos[] lista)
     {
         foreach (AgenteDatos a in lista)
         {
-            Vector3 destino = PosicionAgente(a);
-
-            if (!agentes.ContainsKey(a.id))
-            {
-                GameObject prefab = estacion.prefabsEscuadron.Length > 0
-                    ? estacion.prefabsEscuadron[a.id % estacion.prefabsEscuadron.Length] : null;
-                GameObject nuevo = Crear(prefab, destino, raizEscuadron, new Color(0.2f, 0.8f, 0.9f));
-                nuevo.name = $"Escuadron_{a.id}";
-                agentes[a.id] = nuevo;
-            }
-
-            // Un derribado aparece directo en la enfermería, sin caminar.
-            if (a.derribado) agentes[a.id].transform.position = destino;
-            destinos[a.id] = destino;
-
-            ActualizarEscolta(a);
+            if (agentes.ContainsKey(a.id)) continue;
+            Vector3 posicion = PosicionAgente(a.id, a.fila, a.col);
+            GameObject prefab = estacion.prefabsEscuadron.Length > 0
+                ? estacion.prefabsEscuadron[a.id % estacion.prefabsEscuadron.Length] : null;
+            GameObject nuevo = Crear(prefab, posicion, raizEscuadron, new Color(0.2f, 0.8f, 0.9f));
+            nuevo.name = $"Escuadron_{a.id}";
+            agentes[a.id] = nuevo;
+            destinos[a.id] = posicion;
         }
     }
 
     // El piloto escoltado va pegado al agente, como un hijo suyo.
-    void ActualizarEscolta(AgenteDatos a)
+    void PonerEscolta(int id, bool escoltando)
     {
-        bool tiene = escoltas.ContainsKey(a.id);
-        if (a.escoltando && !tiene)
+        if (!agentes.ContainsKey(id)) return;
+        bool tiene = escoltas.ContainsKey(id);
+        if (escoltando && !tiene)
         {
             GameObject piloto = Crear(ConstructorEstacion.Elegir(estacion.prefabsPrototipo), Vector3.zero,
-                                      agentes[a.id].transform, new Color(0.9f, 0.9f, 0.3f));
+                                      agentes[id].transform, new Color(0.9f, 0.9f, 0.3f));
             piloto.transform.localPosition = new Vector3(0.25f, 0f, -0.25f) * estacion.tamCelda;
             piloto.transform.localScale *= 0.7f;
             piloto.name = "PilotoEscoltado";
-            escoltas[a.id] = piloto;
+            escoltas[id] = piloto;
         }
-        else if (!a.escoltando && tiene)
+        else if (!escoltando && tiene)
         {
-            Destroy(escoltas[a.id]);
-            escoltas.Remove(a.id);
+            Destroy(escoltas[id]);
+            escoltas.Remove(id);
         }
     }
 
     // Varios agentes pueden compartir celda: cada uno se recorre un poco según su id.
-    Vector3 PosicionAgente(AgenteDatos a)
+    Vector3 PosicionAgente(int id, int fila, int col)
     {
-        float angulo = a.id * 60f * Mathf.Deg2Rad;
+        float angulo = id * 60f * Mathf.Deg2Rad;
         Vector3 desfase = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * 0.22f * estacion.tamCelda;
-        return estacion.Celda(a.fila, a.col) + desfase;
+        return estacion.Celda(fila, col) + desfase;
     }
 
-    // ------------------------------------------------------------ esporas y criaturas
-    void ActualizarAliens(AlienDatos[] lista)
+    // ============================================================ aliens y señales
+    /// <summary>tipo: "espora", "criatura" o "" para quitar.</summary>
+    void PonerAlien(int fila, int col, string tipo)
     {
-        HashSet<string> presentes = new HashSet<string>();
-        foreach (AlienDatos a in lista)
-        {
-            string clave = $"{a.fila},{a.col}";
-            presentes.Add(clave);
+        string clave = Clave(fila, col);
+        string actual = tipoAlien.ContainsKey(clave) ? tipoAlien[clave] : "";
+        if (actual == tipo) return;
 
-            // Si ya está y es del mismo tipo, se deja igual.
-            if (tipoAlien.ContainsKey(clave) && tipoAlien[clave] == a.tipo) continue;
-            if (aliens.ContainsKey(clave)) Destroy(aliens[clave]);
+        if (aliens.ContainsKey(clave)) Destroy(aliens[clave]);
+        aliens.Remove(clave);
+        tipoAlien.Remove(clave);
+        if (tipo == "") return;
 
-            bool esCriatura = a.tipo == "criatura";
-            GameObject prefab = ConstructorEstacion.Elegir(esCriatura ? estacion.prefabsAlien : estacion.prefabsEsporas);
-            GameObject nuevo = Crear(prefab, estacion.Celda(a.fila, a.col), raizAliens,
-                                     esCriatura ? new Color(0.48f, 0.25f, 0.72f) : new Color(0.45f, 0.8f, 0.3f), true);
-            nuevo.name = $"{(esCriatura ? "Criatura" : "Espora")}_{a.fila}_{a.col}";
-            aliens[clave] = nuevo;
-            tipoAlien[clave] = a.tipo;
-        }
-        QuitarAusentes(aliens, tipoAlien, presentes);
+        bool esCriatura = tipo == "criatura";
+        GameObject prefab = ConstructorEstacion.Elegir(esCriatura ? estacion.prefabsAlien : estacion.prefabsEsporas);
+        GameObject nuevo = Crear(prefab, estacion.Celda(fila, col), raizAliens,
+                                 esCriatura ? new Color(0.48f, 0.25f, 0.72f) : new Color(0.45f, 0.8f, 0.3f), true);
+        nuevo.name = $"{(esCriatura ? "Criatura" : "Espora")}_{fila}_{col}";
+        StartCoroutine(Aparecer(nuevo.transform));
+        aliens[clave] = nuevo;
+        tipoAlien[clave] = tipo;
     }
 
-    // ------------------------------------------------------------ señales y pilotos
-    void ActualizarSenales(SenalDatos[] lista)
+    /// <summary>tipo: "desconocida", "piloto" o "" para quitar.</summary>
+    void PonerSenal(int fila, int col, string tipo)
     {
-        HashSet<string> presentes = new HashSet<string>();
-        foreach (SenalDatos s in lista)
-        {
-            string clave = $"{s.fila},{s.col}";
-            presentes.Add(clave);
+        string clave = Clave(fila, col);
+        string actual = tipoSenal.ContainsKey(clave) ? tipoSenal[clave] : "";
+        if (actual == tipo) return;
 
-            if (tipoSenal.ContainsKey(clave) && tipoSenal[clave] == s.tipo) continue;
-            if (senales.ContainsKey(clave)) Destroy(senales[clave]);
+        if (senales.ContainsKey(clave)) Destroy(senales[clave]);
+        senales.Remove(clave);
+        tipoSenal.Remove(clave);
+        if (tipo == "") return;
 
-            bool esPiloto = s.tipo == "piloto";
-            GameObject prefab = esPiloto ? ConstructorEstacion.Elegir(estacion.prefabsPrototipo) : estacion.prefabSenal;
-            GameObject nuevo = Crear(prefab, estacion.Celda(s.fila, s.col), raizSenales, new Color(0.12f, 0.56f, 0.84f));
-            nuevo.name = $"{(esPiloto ? "Piloto" : "Senal")}_{s.fila}_{s.col}";
-            senales[clave] = nuevo;
-            tipoSenal[clave] = s.tipo;
-        }
-        QuitarAusentes(senales, tipoSenal, presentes);
+        bool esPiloto = tipo == "piloto";
+        GameObject prefab = esPiloto ? ConstructorEstacion.Elegir(estacion.prefabsPrototipo) : estacion.prefabSenal;
+        GameObject nuevo = Crear(prefab, estacion.Celda(fila, col), raizSenales, new Color(0.12f, 0.56f, 0.84f));
+        nuevo.name = $"{(esPiloto ? "Piloto" : "Senal")}_{fila}_{col}";
+        StartCoroutine(Aparecer(nuevo.transform));
+        senales[clave] = nuevo;
+        tipoSenal[clave] = tipo;
     }
 
-    // ------------------------------------------------------------ compuertas
-    void ActualizarCompuertas(CompuertaDatos[] lista)
+    // ¿En esta celda hay un piloto? Se revisa el estado final y si alguien lo escolta en este turno.
+    bool EsPiloto(EstadoJuego estado, int fila, int col)
     {
-        foreach (CompuertaDatos c in lista)
-        {
-            int lado = c.fila1 == c.fila2
-                ? (c.col2 > c.col1 ? ConstructorEstacion.DERECHA : ConstructorEstacion.IZQUIERDA)
-                : (c.fila2 > c.fila1 ? ConstructorEstacion.ABAJO : ConstructorEstacion.ARRIBA);
-            string clave = ConstructorEstacion.Clave(c.fila1, c.col1, lado);
-
-            string anterior = estadoCompuerta.ContainsKey(clave) ? estadoCompuerta[clave] : "cerrada";
-            if (anterior == c.estado) continue;
-            estadoCompuerta[clave] = c.estado;
-
-            GameObject nuevo = null;
-            if (c.estado == "abierta") nuevo = prefabCompuertaAbierta;
-            else if (c.estado == "cerrada") nuevo = estacion.prefabCompuerta;
-            CambiarBorde(clave, nuevo, $"Compuerta_{c.estado}_{c.fila1}_{c.col1}");   // destruida = sin modelo
-        }
+        foreach (SenalDatos s in estado.senales)
+            if (s.fila == fila && s.col == col && s.tipo == "piloto") return true;
+        foreach (EventoDatos e in estado.eventos)
+            if (e.tipo == "escoltar" && e.fila == fila && e.col == col) return true;
+        return false;
     }
 
-    // ------------------------------------------------------------ muros
-    void ActualizarMuros(MuroDatos[] lista)
+    // ============================================================ compuertas y muros
+    void CambiarCompuerta(string clave, string estado)
     {
-        foreach (MuroDatos m in lista)
-        {
-            string clave = ConstructorEstacion.Clave(m.fila, m.col, m.lado);
-            int anterior = danioMuro.ContainsKey(clave) ? danioMuro[clave] : 0;
-            if (anterior == m.danio) continue;
-            danioMuro[clave] = m.danio;
+        string anterior = estadoCompuerta.ContainsKey(clave) ? estadoCompuerta[clave] : "cerrada";
+        if (anterior == estado || anterior == "destruida") return;
+        estadoCompuerta[clave] = estado;
 
-            if (m.danio == 1) CambiarBorde(clave, prefabParedDanada, $"ParedDanada_{m.fila}_{m.col}");
-            else CambiarBorde(clave, null, "");   // 2 = destruido, se quita
-        }
+        GameObject prefab = null;                                   // destruida = sin modelo
+        if (estado == "abierta") prefab = prefabCompuertaAbierta;
+        else if (estado == "cerrada") prefab = estacion.prefabCompuerta;
+        CambiarBorde(clave, prefab, $"Compuerta_{estado}_{clave}");
     }
+
+    void CambiarMuro(string clave, int danio)
+    {
+        int anterior = DanioDe(clave);
+        if (danio <= anterior) return;                              // los muros no se reparan
+        danioMuro[clave] = danio;
+
+        if (danio == 1) CambiarBorde(clave, prefabParedDanada, $"ParedDanada_{clave}");
+        else CambiarBorde(clave, null, "");                         // 2 = destruido, se quita
+    }
+
+    int DanioDe(string clave) => danioMuro.ContainsKey(clave) ? danioMuro[clave] : 0;
 
     /// <summary>Cambia el modelo de un borde (pared o compuerta) por otro en la misma posición y giro.</summary>
     void CambiarBorde(string clave, GameObject prefab, string nombre)
@@ -230,19 +382,66 @@ public class VisualizadorEstado : MonoBehaviour
         estacion.bordes[clave] = nuevo;
     }
 
-    // ------------------------------------------------------------ utilidades
-    void QuitarAusentes(Dictionary<string, GameObject> objetos, Dictionary<string, string> tipos, HashSet<string> presentes)
+    /// <summary>Clave del borde entre dos celdas vecinas, igual que ConstructorEstacion.</summary>
+    static string ClaveEntre(int f1, int c1, int f2, int c2)
     {
-        List<string> quitar = new List<string>();
-        foreach (string clave in objetos.Keys)
-            if (!presentes.Contains(clave)) quitar.Add(clave);
+        int lado = f1 == f2
+            ? (c2 > c1 ? ConstructorEstacion.DERECHA : ConstructorEstacion.IZQUIERDA)
+            : (f2 > f1 ? ConstructorEstacion.ABAJO : ConstructorEstacion.ARRIBA);
+        return ConstructorEstacion.Clave(f1, c1, lado);
+    }
 
-        foreach (string clave in quitar)
+    // ============================================================ efectos
+    // Destello de luz que se apaga solo (eclosión naranja, derribado rojo, rescate verde).
+    void Destello(Vector3 posicion, Color color, float alcance = 2f)
+    {
+        GameObject luz = new GameObject("Destello");
+        luz.transform.position = posicion + Vector3.up * 0.6f * estacion.tamCelda;
+        Light l = luz.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.color = color;
+        l.range = alcance * estacion.tamCelda;
+        l.intensity = 6f;
+        StartCoroutine(Apagar(l));
+    }
+
+    IEnumerator Apagar(Light l)
+    {
+        float t = 0f, duracion = 0.6f;
+        while (t < duracion)
         {
-            Destroy(objetos[clave]);
-            objetos.Remove(clave);
-            tipos.Remove(clave);
+            t += Time.deltaTime * Velocidad;
+            l.intensity = Mathf.Lerp(6f, 0f, t / duracion);
+            yield return null;
         }
+        Destroy(l.gameObject);
+    }
+
+    // Lo nuevo aparece creciendo desde cero.
+    IEnumerator Aparecer(Transform t)
+    {
+        Vector3 escala = t.localScale;
+        float tiempo = 0f, duracion = 0.25f;
+        while (tiempo < duracion && t != null)
+        {
+            tiempo += Time.deltaTime * Velocidad;
+            t.localScale = escala * Mathf.Clamp01(tiempo / duracion);
+            yield return null;
+        }
+        if (t != null) t.localScale = escala;
+    }
+
+    // ============================================================ utilidades
+    static string Clave(int fila, int col) => $"{fila},{col}";
+    static int Fila(string clave) => int.Parse(clave.Split(',')[0]);
+    static int Col(string clave) => int.Parse(clave.Split(',')[1]);
+
+    static List<string> Ausentes(Dictionary<string, string> tipos, HashSet<string> presentes)
+    {
+        List<string> lista = new List<string>();
+        foreach (string clave in tipos.Keys)
+            if (!presentes.Contains(clave)) lista.Add(clave);
+        return lista;
     }
 
     /// <summary>Crea el prefab; si falta, una esfera de color (como el graybox).</summary>
