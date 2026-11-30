@@ -333,10 +333,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07e8b45d1b888467e80bc3bc99d0aa54, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CamaraEstacion
+  inclinacion: 55
+  usarPerspectiva: 1
+  campoDeVision: 40
+  objetivo: {x: 4.5, y: 0, z: -3.6}
+  distancia: 12
   velocidad: 6
   velocidadZoom: 2
-  zoomMinimo: 2
-  zoomMaximo: 8
+  distanciaMinima: 4
+  distanciaMaxima: 18
+  velocidadGiro: 90
   limiteX: {x: -1, y: 10}
   limiteZ: {x: -8, y: 1}
 --- !u!1 &410087039
@@ -599,6 +605,7 @@ MonoBehaviour:
   prefabCompuertaAbierta: {fileID: 8585155861449210781, guid: 2141654e1b090417f9d1cd92af85c008, type: 3}
   prefabParedDanada: {fileID: 1988065354968400188, guid: a2acb9d6ccbf94403a32d1e044a52d06, type: 3}
   velocidadMovimiento: 3
+  pausaEvento: 0.25
 --- !u!114 &1145317147
 MonoBehaviour:
   m_ObjectHideFlags: 0
