@@ -5,8 +5,8 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Cliente que habla con el servidor de Python, basado en WebClient.cs de la plantilla de clase.
-/// Mientras el HUD esté corriendo, pide un turno cada cierto tiempo (más rápido con x2 o x4)
-/// y le pasa el estado que responde el servidor al VisualizadorEstado.
+/// Mientras el HUD esté corriendo, pide un turno, espera a que el VisualizadorEstado termine
+/// de reproducirlo y después pide el siguiente (más rápido con x2 o x4).
 /// </summary>
 public class ClienteServidor : MonoBehaviour
 {
@@ -14,14 +14,15 @@ public class ClienteServidor : MonoBehaviour
     public HUDController hud;
     public VisualizadorEstado visualizador;
 
-    [Tooltip("Segundos entre turnos a velocidad x1.")]
-    public float segundosPorTurno = 1f;
+    [Tooltip("Segundos de espera entre un turno y el siguiente, a velocidad x1.")]
+    public float segundosPorTurno = 0.5f;
 
     [Header("Modo prueba (sin servidor)")]
     [Tooltip("Si está activo, no se conecta: solo dibuja el estado de prueba.")]
     public bool modoPrueba = false;
     public TextAsset estadoDePrueba;
 
+    private EstadoJuego ultimoEstado;
     private bool partidaIniciada = false;
     private bool partidaTerminada = false;
     private bool esperandoRespuesta = false;
@@ -29,7 +30,20 @@ public class ClienteServidor : MonoBehaviour
 
     void Update()
     {
-        if (hud == null || !hud.Corriendo || esperandoRespuesta) return;
+        // Mientras llega la respuesta o se reproduce el turno, no se pide otro.
+        if (esperandoRespuesta || visualizador.Ocupado) return;
+
+        // Cuando termina de reproducirse el último turno, se anuncia el final.
+        if (!partidaTerminada && ultimoEstado != null && ultimoEstado.estado_partida != "jugando")
+        {
+            partidaTerminada = true;
+            hud.Detener();
+            hud.MostrarMensaje(TextoFinal(ultimoEstado), ultimoEstado.estado_partida == "victoria");
+            Debug.Log($"[Cliente] Partida terminada: {ultimoEstado.estado_partida}.");
+            return;
+        }
+
+        if (!hud.Corriendo) return;
 
         // Si la partida anterior ya terminó, se recarga la escena para empezar de cero.
         if (partidaTerminada)
@@ -92,14 +106,22 @@ public class ClienteServidor : MonoBehaviour
 
     void Aplicar(string texto)
     {
-        EstadoJuego estado = JsonUtility.FromJson<EstadoJuego>(texto);
-        visualizador.Aplicar(estado);
+        ultimoEstado = JsonUtility.FromJson<EstadoJuego>(texto);
+        visualizador.Aplicar(ultimoEstado);
+    }
 
-        if (estado.estado_partida != "jugando")
+    static string TextoFinal(EstadoJuego e)
+    {
+        switch (e.estado_partida)
         {
-            Debug.Log($"[Cliente] Partida terminada: {estado.estado_partida}. Presiona Iniciar para jugar otra.");
-            partidaTerminada = true;
-            hud.Detener();
+            case "victoria":
+                return $"¡MISIÓN CUMPLIDA!\n{e.rescatados} pilotos rescatados en {e.turno} turnos";
+            case "derrota_perdidos":
+                return $"MISIÓN FALLIDA\nSe perdieron {e.perdidos} pilotos";
+            case "derrota_casco":
+                return $"DESPRESURIZACIÓN\nEl casco llegó a {e.danio} de daño";
+            default:
+                return e.estado_partida;
         }
     }
 }

@@ -1,7 +1,8 @@
 # Servidor de PRUEBA para el cliente de Unity (no tiene las reglas del juego).
 # Basado en tc2008B_server.py de la plantilla de clase (puerto 8585).
-# Responde con docs/ejemplo_estado.json y en cada "turno" mueve a un agente una celda al azar
-# y pone o quita esporas, criaturas y compuertas al azar, solo para ver que Unity dibuja todo.
+# Responde con docs/ejemplo_estado.json y en cada "turno" inventa eventos (caminar, compuertas,
+# esporas, criaturas, eclosión, escoltar, rescatar, derribado...) para ver que Unity los anima.
+# A los 30 turnos termina con un final al azar para probar los mensajes.
 # El servidor real lo hace Gerardo en servidor/server.py.
 
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -19,42 +20,89 @@ with open(RUTA_EJEMPLO, encoding="utf-8") as f:
 estado = copy.deepcopy(ESTADO_INICIAL)
 
 
+def evento(tipo, agente, fila, col, fila2=-1, col2=-1):
+    estado["eventos"].append({"tipo": tipo, "agente": agente, "fila": fila, "col": col,
+                              "fila2": fila2, "col2": col2})
+
+
+def alien_en(fila, col):
+    return next((a for a in estado["aliens"] if a["fila"] == fila and a["col"] == col), None)
+
+
 def jugar_turno():
     estado["eventos"] = []
-    agente = estado["agentes"][estado["turno"] % 6]
+    turno = estado["turno"]
+    agente = estado["agentes"][turno % 6]
     estado["agente_turno"] = agente["id"]
+    agente["derribado"] = False
 
-    # mover al agente una celda (sin revisar muros: solo es prueba)
-    df, dc = random.choice([(-1, 0), (1, 0), (0, -1), (0, 1)])
-    agente["fila"] = min(7, max(0, agente["fila"] + df))
-    agente["col"] = min(9, max(0, agente["col"] + dc))
-    estado["eventos"].append({"tipo": "mover", "agente": agente["id"], "fila": agente["fila"],
-                              "col": agente["col"], "fila2": -1, "col2": -1})
+    # el agente camina de 1 a 3 celdas (sin revisar muros: solo es prueba), una por evento
+    for _ in range(random.randint(1, 3)):
+        df, dc = random.choice([(-1, 0), (1, 0), (0, -1), (0, 1)])
+        agente["fila"] = min(7, max(0, agente["fila"] + df))
+        agente["col"] = min(9, max(0, agente["col"] + dc))
+        evento("mover", agente["id"], agente["fila"], agente["col"])
 
-    # una espora nueva o una espora que se vuelve criatura
+    # a veces abre o cierra una compuerta, o quita un alien
+    if random.random() < 0.4:
+        c = random.choice([c for c in estado["compuertas"] if c["estado"] != "destruida"])
+        c["estado"] = "abierta" if c["estado"] == "cerrada" else "cerrada"
+        evento("abrir_compuerta" if c["estado"] == "abierta" else "cerrar_compuerta",
+               agente["id"], c["fila1"], c["col1"], c["fila2"], c["col2"])
+    if random.random() < 0.3 and estado["aliens"]:
+        a = random.choice(estado["aliens"])
+        estado["aliens"].remove(a)
+        evento("quitar_criatura" if a["tipo"] == "criatura" else "quitar_espora", agente["id"], a["fila"], a["col"])
+
+    # escoltar, rescatar, golpear muro, derribado y señal nueva en turnos fijos
+    if turno == 3:
+        estado["agentes"][3]["escoltando"] = True
+        evento("escoltar", 3, estado["agentes"][3]["fila"], estado["agentes"][3]["col"])
+    if turno == 9:
+        estado["agentes"][3]["escoltando"] = False
+        estado["rescatados"] += 1
+        evento("rescatar", 3, estado["agentes"][3]["fila"], estado["agentes"][3]["col"])
+    if turno in (5, 8):
+        danio = 1 if turno == 5 else 2
+        estado["muros_danados"] = [{"fila": 3, "col": 5, "lado": 0, "danio": danio}]
+        estado["danio"] += 1
+        evento("golpear_muro", agente["id"], 3, 5, 2, 5)
+    if turno == 12:
+        evento("piloto_perdido", -1, 6, 7)
+        estado["senales"] = [s for s in estado["senales"] if not (s["fila"] == 6 and s["col"] == 7)]
+        estado["perdidos"] += 1
+        estado["senales"].append({"fila": 3, "col": 2, "revelada": False, "tipo": "desconocida"})
+        evento("nueva_senal", -1, 3, 2)
+    if turno == 15:
+        derribado = estado["agentes"][2]
+        derribado["fila"], derribado["col"], derribado["derribado"] = 7, 0, True
+        evento("derribado", 2, 5, 1, 7, 0)
+
+    # fin de turno: dados (espora nueva, espora → criatura o eclosión)
     fila, col = random.randint(1, 6), random.randint(1, 8)
-    alien = next((a for a in estado["aliens"] if a["fila"] == fila and a["col"] == col), None)
+    alien = alien_en(fila, col)
     if alien is None:
         estado["aliens"].append({"fila": fila, "col": col, "tipo": "espora"})
-    else:
+        evento("nueva_espora", -1, fila, col)
+    elif alien["tipo"] == "espora":
         alien["tipo"] = "criatura"
+        evento("nueva_criatura", -1, fila, col)
+    else:
+        evento("eclosion", -1, fila, col)
+        estado["danio"] += 1
 
-    # a veces se quita un alien, se abre o cierra una compuerta o se daña el muro de arriba de la celda 3,5
-    if random.random() < 0.3 and estado["aliens"]:
-        estado["aliens"].remove(random.choice(estado["aliens"]))
-    if random.random() < 0.3:
-        compuerta = random.choice(estado["compuertas"])
-        compuerta["estado"] = "abierta" if compuerta["estado"] == "cerrada" else "cerrada"
-    if estado["turno"] == 5:
-        estado["muros_danados"] = [{"fila": 3, "col": 5, "lado": 0, "danio": 1}]
-    if estado["turno"] == 10:
-        estado["muros_danados"] = [{"fila": 3, "col": 5, "lado": 0, "danio": 2}]
-
-    estado["agentes"][0]["escoltando"] = estado["turno"] >= 3
+    evento("terminar_turno", agente["id"], agente["fila"], agente["col"])
     estado["turno"] += 1
-    estado["danio"] = min(24, estado["turno"] // 2)
-    if estado["turno"] >= 40:
-        estado["estado_partida"] = "victoria"
+
+    # a los 30 turnos termina con un final al azar, para probar los tres mensajes
+    if estado["turno"] >= 30:
+        estado["estado_partida"] = random.choice(["victoria", "derrota_perdidos", "derrota_casco"])
+        if estado["estado_partida"] == "victoria":
+            estado["rescatados"] = 7
+        elif estado["estado_partida"] == "derrota_perdidos":
+            estado["perdidos"] = 4
+        else:
+            estado["danio"] = 24
 
 
 class Server(BaseHTTPRequestHandler):
