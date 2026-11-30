@@ -11,6 +11,7 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Formato JSON entre el servidor y Unity en `docs/formato_json.md` y estado de ejemplo del turno 0 en `docs/ejemplo_estado.json` (29/11/2026).
 - Interfaz entre el modelo de la estación y los agentes del servidor en `docs/interfaz_modelo.md` (30/11/2026).
 - Cliente de Unity que pide turnos al servidor (basado en WebClient.cs de clase), clases del estado en JSON y visualizador que mueve al escuadrón y actualiza aliens, señales, compuertas, muros dañados y HUD; servidor de prueba `servidor/prueba_cliente.py`; daño máximo del HUD a 24 (30/11/2026).
+- Cámara inclinada en perspectiva (45°) que gira alrededor de la estación con Q y E, para ver los muros de frente, los daños y los efectos (30/11/2026).
 
 ### Changed
 - Docs: nombres del reparto corregidos, PA iniciales en 0, compuertas destruidas sin abrir/cerrar, reglas de eclosión, trajes vacíos y derribados, y daño máximo 24 en el diseño de agentes (30/11/2026).
