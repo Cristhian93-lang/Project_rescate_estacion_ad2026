@@ -12,6 +12,9 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Interfaz entre el modelo de la estación y los agentes del servidor en `docs/interfaz_modelo.md` (30/11/2026).
 - Cliente de Unity que pide turnos al servidor (basado en WebClient.cs de clase), clases del estado en JSON y visualizador que mueve al escuadrón y actualiza aliens, señales, compuertas, muros dañados y HUD; servidor de prueba `servidor/prueba_cliente.py`; daño máximo del HUD a 24 (30/11/2026).
 
+### Changed
+- Docs: nombres del reparto corregidos, PA iniciales en 0, compuertas destruidas sin abrir/cerrar, reglas de eclosión, trajes vacíos y derribados, y daño máximo 24 en el diseño de agentes (30/11/2026).
+
 ## [0.1.0] - 18/11/2026
 
 ### Added

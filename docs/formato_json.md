@@ -10,7 +10,7 @@
 
 Este documento es el acuerdo entre las tres partes de la versión 0.2.0:
 
-- **Nicolás** (modelo de la estación) y **Gerardo** (agentes) arman en Python el diccionario que se describe aquí.
+- **Gerardo** (modelo de la estación y servidor HTTP) y **Nicolás** (agentes) arman en Python el diccionario que se describe aquí.
 - **Cristhian** (Unity) lo lee y actualiza la escena.
 
 Si alguien necesita un campo nuevo, se agrega primero aquí con un PR y después en el código.
@@ -104,7 +104,7 @@ En Python, el `MultiGrid` de Mesa usa `(x, y)`. Para no confundirnos, **el JSON 
 |---|---|---|
 | `id` | int | 0 a 5. Unity usa el `id` para saber qué modelo mover. |
 | `fila`, `col` | int | Celda donde está. Puede haber varios agentes en la misma celda. |
-| `pa` | int | Puntos de acción guardados (máximo 8). |
+| `pa` | int | Puntos de acción guardados (máximo 8). Empiezan en 0; cada agente recibe 4 al inicio de su turno. |
 | `escoltando` | bool | `true` si lleva a un piloto (cargar = escoltar). |
 | `derribado` | bool | `true` solo en el turno en que fue derribado y mandado a la enfermería. |
 
@@ -207,4 +207,8 @@ El archivo `docs/ejemplo_estado.json` tiene el estado del turno 0 armado a mano 
 
 - **Inicio:** los 6 agentes empiezan en el hangar (afuera). En el ejemplo están frente a las 4 entradas: (0, 3), (0, 8), (5, 0) y (7, 3).
 - **Enfermería (ambulancia):** las 4 esquinas del hangar: (0, 0), (0, 9), (7, 0) y (7, 9). Un agente derribado va a la esquina más cercana en línea recta: la de menor `abs(fila - fila_esquina) + abs(col - col_esquina)`; si hay empate, se escoge al azar. Desde ahí sigue jugando normal en su siguiente turno.
+- **Muros de final.txt que no coinciden:** hay muro si cualquiera de las dos celdas lo marca (así lo dibuja `ConstructorEstacion.HayPared` y así lo toma el servidor). Pasa entre las filas 2 y 3 en las columnas 4 y 5.
+- **Eclosión y compuertas** (manual de Flash Point): la onda destruye una compuerta cerrada y se detiene; si pasa por una compuerta abierta, también la destruye y sigue.
+- **Traje vacío bajo una criatura:** solo se quita del tablero, sin evento (no cuenta como piloto perdido).
+- **Derribado escoltando a un piloto:** primero el evento `"piloto_perdido"` y después `"derribado"`.
 - **Daño máximo:** 24, como indicó el profesor. Con 24 de daño se pierde (`"derrota_casco"`). Hay que cambiar `MaxDanio` de 25 a 24 en `HUDController.cs`.

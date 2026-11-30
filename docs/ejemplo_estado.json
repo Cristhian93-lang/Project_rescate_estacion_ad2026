@@ -7,12 +7,12 @@
   "perdidos": 0,
   "danio": 0,
   "agentes": [
-    { "id": 0, "fila": 0, "col": 3, "pa": 4, "escoltando": false, "derribado": false },
-    { "id": 1, "fila": 0, "col": 8, "pa": 4, "escoltando": false, "derribado": false },
-    { "id": 2, "fila": 5, "col": 0, "pa": 4, "escoltando": false, "derribado": false },
-    { "id": 3, "fila": 7, "col": 3, "pa": 4, "escoltando": false, "derribado": false },
-    { "id": 4, "fila": 0, "col": 3, "pa": 4, "escoltando": false, "derribado": false },
-    { "id": 5, "fila": 7, "col": 3, "pa": 4, "escoltando": false, "derribado": false }
+    { "id": 0, "fila": 0, "col": 3, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 1, "fila": 0, "col": 8, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 2, "fila": 5, "col": 0, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 3, "fila": 7, "col": 3, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 4, "fila": 0, "col": 3, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 5, "fila": 7, "col": 3, "pa": 0, "escoltando": false, "derribado": false }
   ],
   "senales": [
     { "fila": 2, "col": 4, "revelada": false, "tipo": "desconocida" },
