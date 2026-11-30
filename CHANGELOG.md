@@ -5,6 +5,12 @@ Todos los cambios importantes del proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Formato JSON entre el servidor y Unity en `docs/formato_json.md` y estado de ejemplo del turno 0 en `docs/ejemplo_estado.json` (29/11/2026).
+- Interfaz entre el modelo de la estación y los agentes del servidor en `docs/interfaz_modelo.md` (30/11/2026).
+
 ## [0.1.0] - 18/11/2026
 
 ### Added
