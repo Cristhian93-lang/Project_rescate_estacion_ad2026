@@ -87,7 +87,7 @@ class Escuadron(Agent):
         self.id_escuadron = id_escuadron   # 0..5, es el "id" del JSON
         self.fila = fila
         self.col = col
-        self.pa = PA_POR_TURNO
+        self.pa = 0                        # recibe PA_POR_TURNO al empezar su turno
         self.escoltando = False
         self.derribado = False
 
@@ -99,7 +99,7 @@ class Escuadron(Agent):
 |---|---|
 | `id_escuadron` | 0 a 5. Es el `id` que va en el JSON. |
 | `fila`, `col` | Celda actual. Al moverse, el agente actualiza estos dos y llama a `grid.move_agent`. |
-| `pa` | PA guardados (máximo `MAX_PA`). |
+| `pa` | PA guardados (máximo `MAX_PA`). Empieza en 0, así que en su primer turno tiene 4. |
 | `escoltando` | `True` si lleva a un piloto. |
 | `derribado` | `True` solo en el turno en que lo derribaron. |
 | `jugar_turno()` | Suma `PA_POR_TURNO` (sin pasar de `MAX_PA`), quita `derribado` y hace acciones al azar hasta terminar el turno. Cada acción cobra sus PA y llama a `agregar_evento`. |
@@ -112,7 +112,7 @@ class Escuadron(Agent):
 | Revelar señal | 0 | Automática al entrar a una celda con `senal_en == "oculta"`. | `revelar_senal` | `"revelar"` |
 | Escoltar piloto | 0 | Está en una celda con `senal_en == "piloto"` y no escolta a nadie. | `tomar_piloto` | `"escoltar"` |
 | Rescatar | 0 | Automática al llegar al hangar escoltando. | `rescatar_piloto` | `"rescatar"` |
-| Abrir / cerrar compuerta | 1 | Hay compuerta en ese lado. | `cambiar_compuerta` | `"abrir_compuerta"` / `"cerrar_compuerta"` |
+| Abrir / cerrar compuerta | 1 | `compuerta_en(...)` es `"abierta"` o `"cerrada"` (una `"destruida"` ya no se abre ni se cierra). | `cambiar_compuerta` | `"abrir_compuerta"` / `"cerrar_compuerta"` |
 | Quitar espora | 1 | `alien_en` de su celda o de una vecina sin muro es `"espora"`. | `quitar_alien` | `"quitar_espora"` |
 | Criatura a espora | 1 | Hay criatura en su celda o en una vecina sin muro. | `criatura_a_espora` | `"criatura_a_espora"` |
 | Quitar criatura | 2 | Igual que la anterior. | `quitar_alien` | `"quitar_criatura"` |
