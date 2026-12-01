@@ -2,7 +2,7 @@
 
 **Autor:** Cristhian Viery Maida Suarez
 **Rama:** `pre-release-0.2.0.1-formato-json`
-**Fecha:** 29/11/2026
+**Fecha:** 29/11/2026 (actualizado para la 0.3.0 el 01/12/2026)
 
 ---
 
@@ -97,7 +97,9 @@ En Python, el `MultiGrid` de Mesa usa `(x, y)`. Para no confundirnos, **el JSON 
 ### 4.2 `agentes`: el escuadrón (6)
 
 ```json
-{ "id": 0, "fila": 0, "col": 3, "pa": 4, "escoltando": false, "derribado": false }
+{ "id": 0, "fila": 0, "col": 3, "pa": 4, "escoltando": false, "derribado": false,
+  "rol": "rescatador", "objetivo_fila": 2, "objetivo_col": 4,
+  "ruta": [ { "fila": 1, "col": 3 }, { "fila": 2, "col": 3 }, { "fila": 2, "col": 4 } ] }
 ```
 
 | Campo | Tipo | Significado |
@@ -107,6 +109,9 @@ En Python, el `MultiGrid` de Mesa usa `(x, y)`. Para no confundirnos, **el JSON 
 | `pa` | int | Puntos de acción guardados (máximo 8). Empiezan en 0; cada agente recibe 4 al inicio de su turno. |
 | `escoltando` | bool | `true` si lleva a un piloto (cargar = escoltar). |
 | `derribado` | bool | `true` solo en el turno en que fue derribado y mandado a la enfermería. |
+| `rol` | string | **(0.3.0)** `"rescatador"` o `"guardian"` en la estrategia mejorada; `""` en la aleatoria. |
+| `objetivo_fila`, `objetivo_col` | int | **(0.3.0)** Celda a la que va el agente (su objetivo de mayor utilidad). `-1` si no tiene (aleatoria o sin objetivo). |
+| `ruta` | lista | **(0.3.0)** Celdas que le faltan para llegar al objetivo, en orden y **sin** su celda actual: `[{ "fila": f, "col": c }, ...]`. Lista vacía `[]` si no tiene. Unity la dibuja como una línea. |
 
 ### 4.3 `senales`: señales de energía (POI)
 
@@ -194,6 +199,8 @@ Unity los usa para animar (mover paso a paso, destello de la eclosión, etc.). C
 | `"piloto_perdido"` | entorno | Un piloto o señal quedó bajo una criatura. |
 | `"nueva_senal"` | entorno | Se repuso una señal (hasta 3). |
 | `"terminar_turno"` | agente | El agente decidió terminar su turno y guardar PA. |
+| `"cambiar_rol"` | agente | **(0.3.0)** El agente cambió de rol (por ejemplo, un guardián que toma una señal libre). Unity lee el rol nuevo en `agentes`. |
+| `"reclamar"` | agente | **(0.3.0)** El agente reclamó una tarea en (`fila`, `col`) (red de contratos: ganó la adjudicación). Unity lo puede mostrar en la bitácora. |
 
 ---
 
@@ -212,3 +219,11 @@ El archivo `docs/ejemplo_estado.json` tiene el estado del turno 0 armado a mano 
 - **Traje vacío bajo una criatura:** solo se quita del tablero, sin evento (no cuenta como piloto perdido).
 - **Derribado escoltando a un piloto:** primero el evento `"piloto_perdido"` y después `"derribado"`.
 - **Daño máximo:** 24, como indicó el profesor. Con 24 de daño se pierde (`"derrota_casco"`). Hay que cambiar `MaxDanio` de 25 a 24 en `HUDController.cs`.
+
+---
+
+## 7. Cambios de la versión 0.3.0 (estrategia mejorada)
+
+- Cada agente agrega `rol`, `objetivo_fila`, `objetivo_col` y `ruta` (sección 4.2). En la estrategia aleatoria se mandan vacíos (`""`, `-1`, `[]`), así Unity funciona igual con las dos.
+- Eventos nuevos: `"cambiar_rol"` y `"reclamar"` (sección 4.7).
+- Unity ya manda `"estrategia": "mejorada"` cuando se elige en el HUD; el servidor crea la partida con esa estrategia.
