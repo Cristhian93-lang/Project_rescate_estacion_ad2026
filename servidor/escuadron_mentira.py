@@ -1,6 +1,7 @@
 """
-Escuadron de mentira para probar el modelo y el servidor mientras
-agentes.py (Nico) no esté listo. Solo termina turno.
+Escuadron de mentira que solo termina turno. Sirve para probar el entorno
+solo (dados, eclosiones, derribados) sin que los agentes cambien nada:
+    python3 main_prueba.py --mentira
 
 Autor: Gerardo Martínez Carbajal
 """
@@ -26,14 +27,3 @@ class EscuadronDeMentira(Agent):
         self.pa = min(self.pa + PA_POR_TURNO, MAX_PA)
         self.derribado = False
         self.model.agregar_evento("terminar_turno", self, self.fila, self.col)
-
-
-def clase_escuadron():
-    """Regresa agentes.Escuadron si ya existe; si no, el de mentira."""
-    try:
-        from agentes import Escuadron
-        return Escuadron, "agentes.Escuadron"
-    except ModuleNotFoundError as error:
-        if error.name != "agentes":
-            raise  # el error viene de adentro de agentes.py: que se vea
-        return EscuadronDeMentira, "de mentira (no se encontró agentes.py)"

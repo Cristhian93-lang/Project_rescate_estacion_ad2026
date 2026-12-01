@@ -6,6 +6,7 @@ Rama:  pre-release-0.2.0.2-servidor
 
 Unity manda un POST a http://localhost:8585 con:
     { "accion": "iniciar", "estrategia": "aleatoria" }   -> partida nueva (turno 0)
+                                                            ("aleatoria" o "mejorada")
     { "accion": "turno" }                                -> juega el turno de un agente
 y el servidor responde json.dumps(model.get_state()) (ver docs/formato_json.md).
 
@@ -16,7 +17,6 @@ import json
 import logging
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from escuadron_mentira import clase_escuadron
 from modelo import ModeloEstacion
 
 model = None  # partida actual
@@ -27,11 +27,8 @@ def atender(peticion):
     global model
     accion = peticion.get("accion", "turno")
     if accion == "iniciar" or model is None:
-        clase, nombre = clase_escuadron()
-        if clase.__name__ != "Escuadron":
-            logging.warning("Usando Escuadron %s", nombre)
-        model = ModeloEstacion(estrategia=peticion.get("estrategia", "aleatoria"),
-                               clase_escuadron=clase)
+        # El modelo elige la clase del escuadrón con ESTRATEGIAS.
+        model = ModeloEstacion(estrategia=peticion.get("estrategia", "aleatoria"))
         if accion == "iniciar":
             return model.get_state()
     if accion == "turno":

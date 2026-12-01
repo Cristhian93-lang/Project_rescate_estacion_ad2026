@@ -2,7 +2,7 @@
 Modelo de la estación (entorno) para la simulación de rescate.
 
 Autor: Gerardo Martínez Carbajal
-Rama:  pre-release-0.2.0.2-servidor
+Rama:  pre-release-0.2.0.2-servidor, pre-release-0.3.0.2-modelo-mejorado
 
 Sigue docs/interfaz_modelo.md (nombres de métodos y constantes) y
 docs/formato_json.md (lo que regresa get_state()).
@@ -11,10 +11,12 @@ Coordenadas: las celdas siempre se manejan como (fila, col).
 Mesa usa MultiGrid(10, 8, torus=False) con pos = (col, fila).
 """
 
+import heapq
 import inspect
 import os
 
 from mesa import Model
+from mesa.datacollection import DataCollector
 from mesa.space import MultiGrid
 
 # ---------------------------------------------------------------------------
@@ -37,6 +39,44 @@ SENALES_EN_TABLERO = 3
 NUM_ESCUADRONES = 6
 # Posición inicial (fila, col) de cada Escuadron, en orden de id.
 INICIO_ESCUADRON = [(0, 3), (0, 8), (5, 0), (7, 3), (0, 3), (7, 3)]
+
+# ---------------------------------------------------------------------------
+# Versión 0.3.0: estrategia mejorada (sección 7.1 de interfaz_modelo.md)
+# ---------------------------------------------------------------------------
+LAMBDA = 1                 # peso del riesgo en Dijkstra (se ajusta con los datos)
+COSTO_SIN_RUTA = 10 ** 6   # lo que regresa costo_ruta() si no hay ruta
+
+# Costo en PA de cada paso de Dijkstra (sección 5.3 de diseno_agentes.md)
+PA_PASO = 1                # mover a una vecina
+PA_PASO_ESCOLTANDO = 2     # mover escoltando a un piloto
+PA_ABRIR_COMPUERTA = 1     # pasar por una compuerta cerrada
+PA_APAGAR_CRIATURA = 2     # entrar a una criatura (prohibido escoltando)
+PA_GOLPE_MURO = 2          # cada golpe; un muro sano necesita 2
+
+# Nombre de la estrategia -> nombre de la clase en agentes.py.
+# Van como texto (no la clase) porque agentes.py importa de modelo.py:
+# importar agentes aquí arriba haría un import circular. clase_estrategia()
+# busca la clase cuando se crea el modelo.
+ESTRATEGIAS = {"aleatoria": "Escuadron", "mejorada": "EscuadronMejorado"}
+
+
+def clase_estrategia(estrategia):
+    """Regresa la clase de agentes.py que juega con esa estrategia."""
+    if estrategia not in ESTRATEGIAS:
+        raise ValueError(f"estrategia desconocida: {estrategia!r} "
+                         f"(opciones: {', '.join(ESTRATEGIAS)})")
+    import agentes  # aquí y no arriba para evitar el import circular
+    nombre = ESTRATEGIAS[estrategia]
+    if not hasattr(agentes, nombre):
+        raise ValueError(f"agentes.py todavía no tiene la clase {nombre} "
+                         f"(estrategia {estrategia!r})")
+    return getattr(agentes, nombre)
+
+
+def _id_agente(agente):
+    """Acepta el objeto Escuadron o su id."""
+    return int(getattr(agente, "id_escuadron", agente))
+
 
 # Mesa 3.1+ usa rng= y marca seed= como obsoleto; Mesa 3.0 solo tiene seed=.
 _MESA_USA_RNG = "rng" in inspect.signature(Model.__init__).parameters
@@ -82,12 +122,22 @@ def leer_mapa(ruta=RUTA_MAPA):
 class ModeloEstacion(Model):
     """Entorno: guarda y cambia todo el estado de la estación."""
 
-    def __init__(self, estrategia="aleatoria", seed=None, clase_escuadron=None,
-                 ruta_mapa=RUTA_MAPA):
+    def __init__(self, estrategia="aleatoria", rng=None, seed=None,
+                 clase_escuadron=None, ruta_mapa=RUTA_MAPA):
+        """
+        estrategia:      "aleatoria" o "mejorada" (elige la clase con ESTRATEGIAS).
+        rng:             semilla de la partida (lo que manda batch_run).
+        seed:            nombre viejo de rng; se sigue aceptando.
+        clase_escuadron: solo para pruebas (p. ej. el escuadrón de mentira);
+                         si se pasa, se usa en vez de la de ESTRATEGIAS.
+        """
+        semilla = rng if rng is not None else seed
         if _MESA_USA_RNG:
-            super().__init__(rng=seed)   # Mesa 3.1+ (seed= está obsoleto)
+            super().__init__(rng=semilla)   # Mesa 3.1+ (seed= está obsoleto)
         else:
-            super().__init__(seed=seed)  # Mesa 3.0
+            super().__init__(seed=semilla)  # Mesa 3.0
+        if clase_escuadron is None:
+            clase_escuadron = clase_estrategia(estrategia)
         self.estrategia = estrategia
         self.grid = MultiGrid(COLUMNAS + 2, FILAS + 2, torus=False)
 
@@ -110,8 +160,27 @@ class ModeloEstacion(Model):
         self.senales = {}          # (fila, col) -> {"tipo": "piloto"|"vacio", "revelada": bool}
         self.bolsa_senales = []    # señales que faltan por salir
 
+        # Memoria compartida / red de contratos (0.3.0)
+        self.reclamos = {}         # (fila, col) -> id_escuadron que tiene esa tarea
+        self._huella_cache = None  # caché de Dijkstra (ver _arbol)
+        self._cache_rutas = {}
+        self._riesgos = {}
+
         self._cargar_mapa(leer_mapa(ruta_mapa))
         self._crear_escuadron(clase_escuadron)
+
+        # Datos para batch_run (0.3.0). Se recolecta una vez al inicio y una
+        # vez por step, así el último renglón es el final de la partida.
+        self.running = True
+        self.datacollector = DataCollector(model_reporters={
+            "Rescatados": lambda m: m.rescatados,
+            "Perdidos": lambda m: m.perdidos,
+            "Danio": lambda m: min(m.danio, MAX_DANIO),
+            "Turnos": lambda m: m.turno,
+            "Victoria": lambda m: int(m.estado_partida == "victoria"),
+            "Resultado": lambda m: m.estado_partida,
+        })
+        self.datacollector.collect(self)
 
     # ------------------------------------------------------------------
     # Carga inicial
@@ -165,9 +234,6 @@ class ModeloEstacion(Model):
         self.random.shuffle(self.bolsa_senales)
 
     def _crear_escuadron(self, clase_escuadron):
-        if clase_escuadron is None:
-            from agentes import Escuadron  # se importa aquí para evitar import circular
-            clase_escuadron = Escuadron
         self.escuadron = []
         for id_escuadron, (fila, col) in enumerate(INICIO_ESCUADRON[:NUM_ESCUADRONES]):
             agente = clase_escuadron(self, id_escuadron, fila, col)
@@ -222,6 +288,164 @@ class ModeloEstacion(Model):
         return [a for a in self.escuadron if (a.fila, a.col) == (fila, col)]
 
     # ------------------------------------------------------------------
+    # Estrategia mejorada: riesgo y rutas (sección 7.1 de interfaz_modelo.md)
+    # ------------------------------------------------------------------
+    def riesgo(self, fila, col):
+        """Criaturas en la celda y en sus vecinas a las que se puede pasar."""
+        total = int(self.alien_en(fila, col) == "criatura")
+        for lado in (ARRIBA, IZQUIERDA, ABAJO, DERECHA):
+            if (self.se_puede_pasar(fila, col, lado)
+                    and self.alien_en(*self.vecina(fila, col, lado)) == "criatura"):
+                total += 1
+        return total
+
+    def _costo_paso(self, fila, col, lado, escoltando, riesgos):
+        """Costo de pasar de (fila, col) a su vecina por ese lado.
+
+        Regresa (pa_reales, extra) o None si no se puede. pa_reales es lo que
+        de verdad gastaría el agente; extra (penalización del muro + riesgo)
+        solo sirve para elegir la ruta.
+        """
+        f2, c2 = self.vecina(fila, col, lado)
+        if not self.es_valida(f2, c2):
+            return None
+        pa = PA_PASO_ESCOLTANDO if escoltando else PA_PASO
+        extra = 0.0
+
+        if self._arista_lado(fila, col, lado) not in self.entradas:
+            if self.hay_muro(fila, col, lado):
+                golpes = 2 - self.danio_muro(fila, col, lado)
+                restante = MAX_DANIO - self.danio
+                if golpes >= restante:
+                    return None  # romper este muro haría perder la partida
+                pa += golpes * PA_GOLPE_MURO
+                # Penalización: vale 1 por golpe con el casco sano y crece
+                # conforme el daño se acerca a 24 (con 20 de daño, 6 por golpe).
+                extra += golpes * MAX_DANIO / restante
+            elif self.compuerta_en(fila, col, lado) == "cerrada":
+                pa += PA_ABRIR_COMPUERTA
+
+        if self.alien_en(f2, c2) == "criatura":
+            if escoltando:
+                return None
+            pa += PA_APAGAR_CRIATURA
+
+        extra += LAMBDA * riesgos[(f2, c2)]
+        return pa, extra
+
+    def _huella(self):
+        """Lo que cambia los costos de Dijkstra: aliens, compuertas, muros y daño.
+
+        La posición de los agentes no importa, así que mientras el agente solo
+        camina las rutas ya calculadas siguen sirviendo.
+        """
+        return (frozenset(self.aliens.items()),
+                tuple(c["estado"] for c in self.compuertas),
+                tuple(self.muros.values()),
+                self.danio)
+
+    def _arbol(self, fila, col, escoltando):
+        """Dijkstra desde (fila, col) hacia TODAS las celdas, con caché.
+
+        Una sola corrida sirve para ruta() y costo_ruta() a cualquier destino
+        (el agente compara varios objetivos desde la misma celda). La caché se
+        borra en cuanto cambia la huella del tablero.
+        """
+        huella = self._huella()
+        if huella != self._huella_cache:
+            self._huella_cache = huella
+            self._cache_rutas = {}
+            celdas = [(f, c) for f in range(FILAS + 2) for c in range(COLUMNAS + 2)]
+            self._riesgos = {celda: self.riesgo(*celda) for celda in celdas}
+        llave = (fila, col, bool(escoltando))
+        if llave not in self._cache_rutas:
+            self._cache_rutas[llave] = self._dijkstra((fila, col), bool(escoltando))
+        return self._cache_rutas[llave]
+
+    def _dijkstra(self, inicio, escoltando):
+        """Dijkstra con fila de prioridades (heapq), como el notebook de Path Planning.
+
+        Regresa (pa_reales, anterior): PA reales hasta cada celda por la ruta
+        de menor costo, y la celda anterior en esa ruta.
+        """
+        distancia = {inicio: 0.0}   # costo para elegir (PA + extra)
+        pa_reales = {inicio: 0}     # PA reales por la mejor ruta encontrada
+        anterior = {}
+        fila_prioridad = [(0.0, 0, inicio)]
+        contador = 1                # desempata en orden de llegada
+        while fila_prioridad:
+            costo, _, celda = heapq.heappop(fila_prioridad)
+            if costo > distancia[celda]:
+                continue  # entrada vieja de la fila
+            for lado in (ARRIBA, IZQUIERDA, ABAJO, DERECHA):
+                paso = self._costo_paso(celda[0], celda[1], lado, escoltando, self._riesgos)
+                if paso is None:
+                    continue
+                vecina = self.vecina(celda[0], celda[1], lado)
+                nuevo = costo + paso[0] + paso[1]
+                if nuevo < distancia.get(vecina, float("inf")):
+                    distancia[vecina] = nuevo
+                    pa_reales[vecina] = pa_reales[celda] + paso[0]
+                    anterior[vecina] = celda
+                    heapq.heappush(fila_prioridad, (nuevo, contador, vecina))
+                    contador += 1
+        return pa_reales, anterior
+
+    def ruta(self, fila, col, fila_dest, col_dest, escoltando=False):
+        """Ruta de menor costo hasta el destino, sin la celda de inicio.
+
+        Lista de (fila, col); [] si ya está ahí o si no hay ruta.
+        """
+        inicio, destino = (fila, col), (fila_dest, col_dest)
+        if inicio == destino or not self.es_valida(*inicio):
+            return []
+        _, anterior = self._arbol(fila, col, escoltando)
+        if destino not in anterior:
+            return []
+        ruta = [destino]
+        while anterior[ruta[-1]] != inicio:
+            ruta.append(anterior[ruta[-1]])
+        ruta.reverse()
+        return ruta
+
+    def costo_ruta(self, fila, col, fila_dest, col_dest, escoltando=False):
+        """PA reales de la ruta que regresa ruta() (sin el riesgo ni la
+        penalización). COSTO_SIN_RUTA si no hay ruta; 0 si ya está ahí."""
+        if (fila, col) == (fila_dest, col_dest):
+            return 0
+        if not self.es_valida(fila, col):
+            return COSTO_SIN_RUTA
+        pa_reales, _ = self._arbol(fila, col, escoltando)
+        return pa_reales.get((fila_dest, col_dest), COSTO_SIN_RUTA)
+
+    # ------------------------------------------------------------------
+    # Red de contratos / memoria compartida (sección 7.1)
+    # ------------------------------------------------------------------
+    def reclamar(self, fila, col, agente):
+        """El agente toma la tarea de esa celda. False si ya es de otro.
+
+        Cada agente tiene una sola tarea: reclamar otra suelta la anterior.
+        """
+        id_agente = _id_agente(agente)
+        dueno = self.reclamos.get((fila, col))
+        if dueno is not None and dueno != id_agente:
+            return False
+        self.liberar(id_agente)
+        self.reclamos[(fila, col)] = id_agente
+        return True
+
+    def liberar(self, agente):
+        """Suelta la tarea que tenía reclamada el agente (si tenía)."""
+        id_agente = _id_agente(agente)
+        for celda, dueno in list(self.reclamos.items()):
+            if dueno == id_agente:
+                del self.reclamos[celda]
+
+    def reclamada_por(self, fila, col):
+        """id_escuadron del agente que tiene esa tarea, o -1."""
+        return self.reclamos.get((fila, col), -1)
+
+    # ------------------------------------------------------------------
     # Cambios de estado (sección 4 de interfaz_modelo.md)
     # ------------------------------------------------------------------
     def quitar_alien(self, fila, col):
@@ -265,8 +489,7 @@ class ModeloEstacion(Model):
 
     def agregar_evento(self, tipo, agente, fila, col, fila2=-1, col2=-1):
         # Se acepta el id (int) o el objeto Escuadron.
-        id_agente = getattr(agente, "id_escuadron", agente)
-        self.eventos.append({"tipo": tipo, "agente": int(id_agente),
+        self.eventos.append({"tipo": tipo, "agente": _id_agente(agente),
                              "fila": int(fila), "col": int(col),
                              "fila2": int(fila2), "col2": int(col2)})
 
@@ -286,6 +509,7 @@ class ModeloEstacion(Model):
         self.agente_turno = agente.id_escuadron
         self.turno += 1
         self.siguiente = (self.siguiente + 1) % len(self.escuadron)
+        self.datacollector.collect(self)
 
     def fin_de_turno(self):
         self._avanzar_aliens()
@@ -387,6 +611,7 @@ class ModeloEstacion(Model):
                 self.perdidos += 1
                 self.agregar_evento("piloto_perdido", -1, fila, col)
             f2, c2 = self._enfermeria_cercana(fila, col)
+            self.liberar(agente)  # desde la enfermería ya no le conviene esa tarea
             agente.escoltando = False
             agente.derribado = True
             agente.fila, agente.col = f2, c2
@@ -439,11 +664,21 @@ class ModeloEstacion(Model):
             if (f1 + df, c1 + dc) == (f2, c2):
                 return f1, c1, lado
 
+    def _estado_agente(self, a):
+        # rol, objetivo y ruta solo existen en la estrategia mejorada:
+        # con getattr la aleatoria manda "", -1 y [] (formato_json.md, 4.2).
+        objetivo = getattr(a, "objetivo", None)
+        ruta = getattr(a, "ruta", None) or []
+        return {"id": a.id_escuadron, "fila": a.fila, "col": a.col,
+                "pa": a.pa, "escoltando": bool(a.escoltando),
+                "derribado": bool(a.derribado),
+                "rol": getattr(a, "rol", "") or "",
+                "objetivo_fila": int(objetivo[0]) if objetivo else -1,
+                "objetivo_col": int(objetivo[1]) if objetivo else -1,
+                "ruta": [{"fila": int(f), "col": int(c)} for f, c in ruta]}
+
     def get_state(self):
-        agentes = [{"id": a.id_escuadron, "fila": a.fila, "col": a.col,
-                    "pa": a.pa, "escoltando": bool(a.escoltando),
-                    "derribado": bool(a.derribado)}
-                   for a in self.escuadron]
+        agentes = [self._estado_agente(a) for a in self.escuadron]
 
         senales = [{"fila": f, "col": c, "revelada": s["revelada"],
                     "tipo": s["tipo"] if s["revelada"] else "desconocida"}
