@@ -5,8 +5,9 @@ Autor: Gerardo Martínez Carbajal
 Rama:  pre-release-0.2.0.2-servidor
 
 Uso:
-    python3 main_prueba.py                 # usa agentes.Escuadron si ya existe
-    python3 main_prueba.py --mentira       # fuerza el Escuadron de mentira
+    python3 main_prueba.py                          # estrategia aleatoria
+    python3 main_prueba.py --estrategia mejorada    # estrategia mejorada
+    python3 main_prueba.py --mentira                # escuadrón que solo termina turno
     python3 main_prueba.py --seed 7 --mapa # semilla fija y dibuja el tablero
     python3 main_prueba.py --partidas 100  # solo el resumen de muchas partidas
 """
@@ -15,14 +16,8 @@ import argparse
 import json
 from collections import Counter
 
-from escuadron_mentira import EscuadronDeMentira, clase_escuadron
+from escuadron_mentira import EscuadronDeMentira
 from modelo import ARRIBA, COLUMNAS, DERECHA, FILAS, IZQUIERDA, ModeloEstacion
-
-
-def clase_agente(usar_mentira):
-    if usar_mentira:
-        return EscuadronDeMentira, "de mentira"
-    return clase_escuadron()
 
 
 def revisar_json(estado):
@@ -53,12 +48,13 @@ def dibujar(modelo):
     return "\n".join(lineas)
 
 
-def jugar(seed, usar_mentira, mostrar_mapa, max_turnos, verbose=True):
-    clase, nombre = clase_agente(usar_mentira)
-    modelo = ModeloEstacion(seed=seed, clase_escuadron=clase)
+def jugar(seed, estrategia, usar_mentira, mostrar_mapa, max_turnos, verbose=True):
+    clase = EscuadronDeMentira if usar_mentira else None  # None: la elige el modelo
+    modelo = ModeloEstacion(estrategia=estrategia, rng=seed, clase_escuadron=clase)
     revisar_json(modelo.get_state())
     if verbose:
-        print(f"Partida con Escuadron {nombre}, seed={seed}")
+        nombre = "de mentira" if usar_mentira else estrategia
+        print(f"Partida con estrategia {nombre}, seed={seed}")
         if mostrar_mapa:
             print(dibujar(modelo))
 
@@ -85,6 +81,7 @@ def jugar(seed, usar_mentira, mostrar_mapa, max_turnos, verbose=True):
 def main():
     parser = argparse.ArgumentParser(description="Partida de prueba sin Unity")
     parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--estrategia", default="aleatoria", choices=["aleatoria", "mejorada"])
     parser.add_argument("--mentira", action="store_true", help="usar el Escuadron de mentira")
     parser.add_argument("--mapa", action="store_true", help="dibujar el tablero cada turno")
     parser.add_argument("--max-turnos", type=int, default=1000)
@@ -92,14 +89,15 @@ def main():
     args = parser.parse_args()
 
     if args.partidas == 1:
-        jugar(args.seed, args.mentira, args.mapa, args.max_turnos)
+        jugar(args.seed, args.estrategia, args.mentira, args.mapa, args.max_turnos)
         return
 
     resultados = Counter()
     turnos = []
     for i in range(args.partidas):
         seed = None if args.seed is None else args.seed + i
-        modelo = jugar(seed, args.mentira, False, args.max_turnos, verbose=False)
+        modelo = jugar(seed, args.estrategia, args.mentira, False, args.max_turnos,
+                       verbose=False)
         resultados[modelo.estado_partida] += 1
         turnos.append(modelo.turno)
     print(f"{args.partidas} partidas: {dict(resultados)}; "
