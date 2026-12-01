@@ -34,6 +34,22 @@ pierde su proyecto; si se rescatan 7, la misión es un éxito.
 | `servidor/final.txt` | Configuración inicial del tablero (paredes, señales, aliens, compuertas, entradas) |
 | `docs/` | Material de apoyo: plano de la estación, diagramas, presentación |
 
+## Cómo correr la simulación
+1. **Servidor (Python 3 con Mesa 3.5):**
+   ```
+   cd servidor
+   pip install mesa
+   python3 server.py
+   ```
+   Queda escuchando en `http://localhost:8585`. Se detiene con `Ctrl + C`.
+   - `python3 main_prueba.py --partidas 100` juega partidas sin Unity y muestra el resumen.
+   - `python3 prueba_cliente.py` es un servidor de prueba sin reglas, solo para revisar la visualización.
+2. **Unity:** abrir `RescateEstacion/` con la misma versión de Unity del equipo, abrir la escena `Assets/Scenes/Estacion` y darle **Play**.
+3. En el HUD elegir la estrategia y presionar **Iniciar**. **Pausar** detiene los turnos y **x1 / x2 / x4** cambia la velocidad.
+4. Cámara: **WASD** o flechas (o clic derecho y arrastrar) para mover, **rueda** o **+ / −** para acercar, **Q / E** para girar alrededor de la estación y **R** para regresar a la vista inicial.
+
+La comunicación entre el servidor y Unity está descrita en `docs/formato_json.md` y la interfaz entre el modelo y los agentes en `docs/interfaz_modelo.md`.
+
 ## Equivalencias con el juego original
 | Flash Point | Estación |
 |---|---|
@@ -106,6 +122,11 @@ El título del PR usa el mismo formato que los commits.
   - `praise:` algo que quedó bien.
 - Ejemplo: `issue: si el final.txt tiene una línea vacía al inicio, la lectura falla.`
 - Después del merge, borrar la rama.
+
+## Uso de inteligencia artificial
+Declaración del uso de inteligencia artificial en el proyecto, como pide el curso.
+
+**Cristhian (Claude, de Anthropic):** apoyo en los documentos del formato JSON y de la interfaz entre el modelo y los agentes, en algunos scripts de Unity y en el servidor de prueba.
 
 ## Créditos de assets
 Todos los modelos son de [Quaternius](https://quaternius.com/) y se usan bajo licencia CC0.
