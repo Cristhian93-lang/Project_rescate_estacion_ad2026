@@ -11,6 +11,7 @@ Coordenadas: las celdas siempre se manejan como (fila, col).
 Mesa usa MultiGrid(10, 8, torus=False) con pos = (col, fila).
 """
 
+import inspect
 import os
 
 from mesa import Model
@@ -36,6 +37,9 @@ SENALES_EN_TABLERO = 3
 NUM_ESCUADRONES = 6
 # Posición inicial (fila, col) de cada Escuadron, en orden de id.
 INICIO_ESCUADRON = [(0, 3), (0, 8), (5, 0), (7, 3), (0, 3), (7, 3)]
+
+# Mesa 3.1+ usa rng= y marca seed= como obsoleto; Mesa 3.0 solo tiene seed=.
+_MESA_USA_RNG = "rng" in inspect.signature(Model.__init__).parameters
 
 RUTA_MAPA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "final.txt")
 
@@ -80,7 +84,10 @@ class ModeloEstacion(Model):
 
     def __init__(self, estrategia="aleatoria", seed=None, clase_escuadron=None,
                  ruta_mapa=RUTA_MAPA):
-        super().__init__(seed=seed)
+        if _MESA_USA_RNG:
+            super().__init__(rng=seed)   # Mesa 3.1+ (seed= está obsoleto)
+        else:
+            super().__init__(seed=seed)  # Mesa 3.0
         self.estrategia = estrategia
         self.grid = MultiGrid(COLUMNAS + 2, FILAS + 2, torus=False)
 
@@ -459,7 +466,7 @@ class ModeloEstacion(Model):
             "estado_partida": self.estado_partida,
             "rescatados": self.rescatados,
             "perdidos": self.perdidos,
-            "danio": self.danio,
+            "danio": min(self.danio, MAX_DANIO),  # una eclosión puede pasarse de 24
             "agentes": agentes,
             "senales": senales,
             "aliens": aliens,
