@@ -5,6 +5,11 @@ Todos los cambios importantes del proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Formato JSON y interfaz del modelo para la versión 0.3.0: rol, objetivo y ruta de cada agente, eventos de rol y reclamo, ruta con Dijkstra y riesgo, tareas reclamadas y comparación con batch_run (01/12/2026).
+
 ## [0.2.0] - 30/11/2026
 
 ### Added

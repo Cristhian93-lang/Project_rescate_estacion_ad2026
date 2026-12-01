@@ -2,7 +2,7 @@
 
 **Autor:** Cristhian Viery Maida Suarez
 **Rama:** `pre-release-0.2.0.1-formato-json`
-**Fecha:** 30/11/2026
+**Fecha:** 30/11/2026 (actualizado para la 0.3.0 el 01/12/2026)
 
 ---
 
@@ -138,3 +138,63 @@ def step(self):
 
 - **Derribados** (en `fin_de_turno`): cualquier agente que quede en una criatura va a la esquina de `ENFERMERIA` más cercana (menor `abs(fila - f) + abs(col - c)`, empate al azar). Si escoltaba, el piloto se pierde (`perdidos += 1`). El modelo pone `derribado = True`, `escoltando = False` y agrega el evento `"derribado"`.
 - `get_state()` arma el diccionario de `formato_json.md` leyendo `fila`, `col`, `pa`, `escoltando` y `derribado` de cada agente.
+
+---
+
+## 7. Versión 0.3.0: estrategia mejorada
+
+La idea completa está en `docs/diseno_agentes.md`. Aquí solo van los **nombres** que tienen que coincidir entre `modelo.py` (Gerardo) y `agentes.py` (Nicolás).
+
+### 7.1 Lo nuevo en el modelo (Gerardo)
+
+| Método | Regresa | Qué hace |
+|---|---|---|
+| `riesgo(fila, col)` | `int` | Número de criaturas en la celda y en sus 4 vecinas a las que se puede pasar. |
+| `ruta(fila, col, fila_dest, col_dest, escoltando)` | `list` de `(fila, col)` | Ruta de menor costo con **Dijkstra** (como el notebook de Path Planning), **sin** la celda de inicio. `[]` si ya está ahí o no hay ruta. |
+| `costo_ruta(fila, col, fila_dest, col_dest, escoltando)` | `int` | Costo real en PA de esa ruta (para saber si le alcanzan los PA). Muy grande si no hay ruta. |
+| `reclamar(fila, col, agente)` | `bool` | Red de contratos / memoria compartida: el agente reclama la tarea de esa celda. `False` si otro ya la tiene. |
+| `liberar(agente)` | — | Suelta la tarea que tenía reclamada el agente. |
+| `reclamada_por(fila, col)` | `int` | `id_escuadron` del agente que la tiene, o `-1`. |
+
+**Costo de cada paso en Dijkstra** (sección 5.3 de `diseno_agentes.md`):
+
+| Paso | Costo |
+|---|---|
+| Mover a una celda vecina | 1 (2 escoltando) |
+| Pasar por una compuerta cerrada | +1 (abrirla) |
+| Entrar a una criatura | +2 (apagarla); **prohibido** escoltando |
+| Pasar por un muro | 4 (dos golpes) + penalización que crece cerca de 24 de daño |
+| Riesgo (innovación) | `+ LAMBDA * riesgo(celda)`, solo para elegir la ruta; para saber si alcanzan los PA se usa el costo real |
+
+Constantes nuevas en `modelo.py`: `LAMBDA = 1` (se ajusta con los datos) y `ESTRATEGIAS = {"aleatoria": Escuadron, "mejorada": EscuadronMejorado}`.
+
+**Otros cambios del modelo:**
+- `ModeloEstacion(estrategia=..., rng=...)` elige la clase del escuadrón con `ESTRATEGIAS` (ya no hace falta pasar `clase_escuadron`), así `server.py` y `batch_run` solo mandan la estrategia.
+- `self.running` y un `DataCollector` con `Rescatados`, `Perdidos`, `Danio`, `Turnos` y `Victoria` (1 si ganó), para `batch_run`.
+- `get_state()` agrega a cada agente `rol`, `objetivo_fila`, `objetivo_col` y `ruta` leyéndolos con `getattr(agente, "rol", "")`, etc., para que la aleatoria siga funcionando.
+
+### 7.2 Lo nuevo en el agente (Nicolás)
+
+```python
+class EscuadronMejorado(Escuadron):          # hereda las acciones de la aleatoria
+    def __init__(self, model, id_escuadron, fila, col):
+        super().__init__(model, id_escuadron, fila, col)
+        self.rol = "rescatador" if id_escuadron < 4 else "guardian"
+        self.objetivo = None                  # (fila, col) o None
+        self.ruta = []                        # lista de (fila, col)
+
+    def jugar_turno(self):
+        ...
+```
+
+| Atributo | Qué es |
+|---|---|
+| `rol` | `"rescatador"` o `"guardian"`. Si cambia, manda el evento `"cambiar_rol"`. |
+| `objetivo` | Celda de la tarea que eligió, o `None`. |
+| `ruta` | Lo que regresa `model.ruta(...)` hacia su objetivo; se recalcula después de cada acción. |
+
+**Ciclo de cada acción** (sección 5.1 de `diseno_agentes.md`): percibir → elegir objetivo con **utilidad = valor × urgencia / costo en PA** (sin tomar celdas que `reclamada_por` diga que son de otro) → `reclamar` y mandar el evento `"reclamar"` → pedir la `ruta` → hacer **una** acción (las mismas de la aleatoria: `mover`, `quitar_criatura`, etc.) → recalcular. Al llegar o si la tarea ya no existe, `liberar`.
+
+### 7.3 Comparación (Gerardo)
+
+`servidor/comparacion.py` con `batch_run` (como en el notebook de MoneyModel/RobotSweep): `parameters={"estrategia": ["aleatoria", "mejorada"]}`, 100 iteraciones o más, `max_steps` alto (por ejemplo 500). Guarda los resultados en `docs/datos/comparacion.csv` y las gráficas en `docs/datos/` (victorias, rescatados, perdidos, daño y turnos promedio por estrategia).
