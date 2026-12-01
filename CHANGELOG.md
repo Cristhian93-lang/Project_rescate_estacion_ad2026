@@ -16,7 +16,6 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Servidor real en servidor/server.py (basado en tc2008B_server.py de clase, puerto 8585) con el modelo de la estación en servidor/modelo.py, que lee final.txt, crea al escuadrón en el hangar y aplica el fin de turno (dados, eclosión, flashover, derribados a la enfermería, pilotos perdidos y reposición de señales) hasta victoria o derrota; partida de prueba sin Unity servidor/main_prueba.py y escuadrón de mentira mientras se terminan los agentes (30/11/2026).
 - Agente Escuadron con la estrategia aleatoria en `servidor/agentes.py` (30/11/2026).
 
-
 ### Changed
 - Docs: nombres del reparto corregidos, PA iniciales en 0, compuertas destruidas sin abrir/cerrar, reglas de eclosión, trajes vacíos y derribados, y daño máximo 24 en el diseño de agentes (30/11/2026).
 

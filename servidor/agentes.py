@@ -1,4 +1,4 @@
-# Estra
+# Estrategia Aleatoria para los agentes del escuadron.
 
 
 
@@ -6,10 +6,11 @@ from mesa import Agent
 
 #Constantes de los agentes.
 
-ARRIBA, IZQUIERDA, ABAJO, DERECHA = 0, 1, 2, 3 # Los 4 lados de las celdas
+# Constantes de los agentes: se importan de modelo.py para que siempre sean iguales.
+from modelo import ARRIBA, IZQUIERDA, ABAJO, DERECHA, PA_POR_TURNO, MAX_PA
+
 LADOS = [ARRIBA, IZQUIERDA, ABAJO, DERECHA] # La lista de los 4 lados de las celdas
-PA_POR_TURNO = 4 # PA que recibe el agente por turno
-MAX_PA = 8 # PA máximo que puede tener un agente
+
 
 # Costos para cada uno de los PA 
 COSTO_MOVER = 1
@@ -51,7 +52,7 @@ class Escuadron(Agent):
             (fila2, col2) = self.model.vecina(self.fila, self.col, lado) # Celda de alado
             if self.model.es_valida(fila2, col2) and self.model.se_puede_pasar(self.fila, self.col, lado):
                 celdas.append((fila2, col2))  # Agregar la celda vecina a la lista de celdas de ataque
-            return celdas
+        return celdas
 
 
     # Preparacion: armar la lista de acciones validas -------------------------------------------------------
