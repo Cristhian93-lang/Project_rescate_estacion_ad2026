@@ -5,6 +5,20 @@ Todos los cambios importantes del proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Formato JSON entre el servidor y Unity en `docs/formato_json.md` y estado de ejemplo del turno 0 en `docs/ejemplo_estado.json` (29/11/2026).
+- Interfaz entre el modelo de la estación y los agentes del servidor en `docs/interfaz_modelo.md` (30/11/2026).
+- Cliente de Unity que pide turnos al servidor (basado en WebClient.cs de clase), clases del estado en JSON y visualizador que mueve al escuadrón y actualiza aliens, señales, compuertas, muros dañados y HUD; servidor de prueba `servidor/prueba_cliente.py`; daño máximo del HUD a 24 (30/11/2026).
+- Unity reproduce los eventos de cada turno en orden (el escuadrón camina celda por celda, compuertas, esporas, criaturas, eclosión con destello, escoltar, rescatar, derribado) y muestra un mensaje de fin de partida en el HUD; servidor de prueba con eventos (30/11/2026).
+- Cámara inclinada en perspectiva (55°) que gira alrededor de la estación con Q y E, para ver los muros de frente, los pasillos, los daños y los efectos (30/11/2026).
+- Servidor real en servidor/server.py (basado en tc2008B_server.py de clase, puerto 8585) con el modelo de la estación en servidor/modelo.py, que lee final.txt, crea al escuadrón en el hangar y aplica el fin de turno (dados, eclosión, flashover, derribados a la enfermería, pilotos perdidos y reposición de señales) hasta victoria o derrota; partida de prueba sin Unity servidor/main_prueba.py y escuadrón de mentira mientras se terminan los agentes (30/11/2026).
+- Agente Escuadron con la estrategia aleatoria en `servidor/agentes.py` (30/11/2026).
+
+### Changed
+- Docs: nombres del reparto corregidos, PA iniciales en 0, compuertas destruidas sin abrir/cerrar, reglas de eclosión, trajes vacíos y derribados, y daño máximo 24 en el diseño de agentes (30/11/2026).
+
 ## [0.1.0] - 18/11/2026
 
 ### Added

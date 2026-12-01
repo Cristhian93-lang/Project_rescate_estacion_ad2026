@@ -1,0 +1,46 @@
+{
+  "turno": 0,
+  "agente_turno": -1,
+  "estrategia": "aleatoria",
+  "estado_partida": "jugando",
+  "rescatados": 0,
+  "perdidos": 0,
+  "danio": 0,
+  "agentes": [
+    { "id": 0, "fila": 0, "col": 3, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 1, "fila": 0, "col": 8, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 2, "fila": 5, "col": 0, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 3, "fila": 7, "col": 3, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 4, "fila": 0, "col": 3, "pa": 0, "escoltando": false, "derribado": false },
+    { "id": 5, "fila": 7, "col": 3, "pa": 0, "escoltando": false, "derribado": false }
+  ],
+  "senales": [
+    { "fila": 2, "col": 4, "revelada": false, "tipo": "desconocida" },
+    { "fila": 6, "col": 7, "revelada": false, "tipo": "desconocida" },
+    { "fila": 4, "col": 8, "revelada": false, "tipo": "desconocida" }
+  ],
+  "aliens": [
+    { "fila": 1, "col": 7, "tipo": "criatura" },
+    { "fila": 4, "col": 3, "tipo": "criatura" },
+    { "fila": 5, "col": 2, "tipo": "criatura" },
+    { "fila": 1, "col": 5, "tipo": "criatura" },
+    { "fila": 2, "col": 2, "tipo": "criatura" },
+    { "fila": 2, "col": 6, "tipo": "criatura" },
+    { "fila": 6, "col": 1, "tipo": "criatura" },
+    { "fila": 1, "col": 8, "tipo": "criatura" },
+    { "fila": 2, "col": 1, "tipo": "criatura" },
+    { "fila": 6, "col": 4, "tipo": "criatura" }
+  ],
+  "compuertas": [
+    { "fila1": 1, "col1": 6, "fila2": 1, "col2": 7, "estado": "cerrada" },
+    { "fila1": 2, "col1": 6, "fila2": 2, "col2": 7, "estado": "cerrada" },
+    { "fila1": 3, "col1": 6, "fila2": 4, "col2": 6, "estado": "cerrada" },
+    { "fila1": 4, "col1": 6, "fila2": 4, "col2": 7, "estado": "cerrada" },
+    { "fila1": 4, "col1": 5, "fila2": 5, "col2": 5, "estado": "cerrada" },
+    { "fila1": 4, "col1": 6, "fila2": 5, "col2": 6, "estado": "cerrada" },
+    { "fila1": 5, "col1": 3, "fila2": 5, "col2": 4, "estado": "cerrada" },
+    { "fila1": 3, "col1": 5, "fila2": 4, "col2": 5, "estado": "cerrada" }
+  ],
+  "muros_danados": [],
+  "eventos": []
+}

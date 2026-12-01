@@ -333,10 +333,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07e8b45d1b888467e80bc3bc99d0aa54, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CamaraEstacion
+  inclinacion: 55
+  usarPerspectiva: 1
+  campoDeVision: 40
+  objetivo: {x: 4.5, y: 0, z: -3.6}
+  distancia: 12
   velocidad: 6
   velocidadZoom: 2
-  zoomMinimo: 2
-  zoomMaximo: 8
+  distanciaMinima: 4
+  distanciaMaxima: 18
+  velocidadGiro: 90
   limiteX: {x: -1, y: 10}
   limiteZ: {x: -8, y: 1}
 --- !u!1 &410087039
@@ -558,6 +564,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1145317145}
+  - component: {fileID: 1145317147}
+  - component: {fileID: 1145317146}
   m_Layer: 0
   m_Name: Managers
   m_TagString: Untagged
@@ -580,6 +588,42 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1145317146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145317144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 484af3ac9d037444d8099f9cc7212b71, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VisualizadorEstado
+  estacion: {fileID: 1408240940}
+  hud: {fileID: 1841168498}
+  prefabCompuertaAbierta: {fileID: 8585155861449210781, guid: 2141654e1b090417f9d1cd92af85c008, type: 3}
+  prefabParedDanada: {fileID: 1988065354968400188, guid: a2acb9d6ccbf94403a32d1e044a52d06, type: 3}
+  velocidadMovimiento: 3
+  pausaEvento: 0.25
+--- !u!114 &1145317147
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145317144}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3c792c1fc16c4fefbf289c26810d580, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ClienteServidor
+  url: http://localhost:8585
+  hud: {fileID: 1841168498}
+  visualizador: {fileID: 1145317146}
+  segundosPorTurno: 1
+  modoPrueba: 0
+  estadoDePrueba: {fileID: 4900000, guid: e527d0d4178d245d9959cc33c25cc57d, type: 3}
 --- !u!1 &1408240938
 GameObject:
   m_ObjectHideFlags: 0
@@ -1096,6 +1140,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 7478915032887336907, guid: b9089c31aeb0a483e84ebd8601121f4d, type: 3}
   m_PrefabInstance: {fileID: 1841168496}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1841168498 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8974580985867129263, guid: b9089c31aeb0a483e84ebd8601121f4d, type: 3}
+  m_PrefabInstance: {fileID: 1841168496}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7cb648d609ff4f6eb1783a954a85d27, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HUDController
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

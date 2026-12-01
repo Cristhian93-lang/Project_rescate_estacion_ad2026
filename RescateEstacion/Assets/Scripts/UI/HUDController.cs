@@ -3,17 +3,17 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// HUD de la simulación (versión 0.1.0.4: solo visual).
+/// HUD de la simulación.
 /// Muestra turno, rescatados, perdidos y daño al casco, y expone los
-/// controles de simulación. Más adelante (Lab 2 / Lab 3) los métodos
-/// Set... se llamarán con los datos que mande el servidor.
+/// controles de simulación. VisualizadorEstado llama a los métodos Set...
+/// con los datos del servidor y ClienteServidor lee Corriendo, Velocidad y Estrategia.
 /// </summary>
 public class HUDController : MonoBehaviour
 {
     // Límites del reto (condiciones de victoria / derrota)
     public const int MaxRescatados = 7;
     public const int MaxPerdidos = 4;
-    public const int MaxDanio = 25;
+    public const int MaxDanio = 24;   // el profesor indicó 24
 
     [Header("Indicadores")]
     [SerializeField] private TMP_Text turnoText;
@@ -37,6 +37,13 @@ public class HUDController : MonoBehaviour
     private readonly float[] velocidades = { 1f, 2f, 4f };
     private int indiceVelocidad = 0;
     private bool corriendo = false;
+    private GameObject panelMensaje;
+    private TMP_Text textoMensaje;
+
+    // Lo que lee ClienteServidor para saber si pedir turnos, qué tan rápido y con qué estrategia.
+    public bool Corriendo => corriendo;
+    public float Velocidad => velocidades[indiceVelocidad];
+    public string Estrategia => estrategiaDropdown.value == 0 ? "aleatoria" : "mejorada";
 
     private void Start()
     {
@@ -93,7 +100,44 @@ public class HUDController : MonoBehaviour
         if (danioBar != null) danioBar.value = n;
     }
 
-    // ---------- Controles (por ahora solo cambian la UI) ----------
+    /// <summary>
+    /// Muestra un mensaje grande al centro (fin de partida). Se crea desde código
+    /// para no tener que modificar el prefab del HUD.
+    /// </summary>
+    public void MostrarMensaje(string texto, bool esVictoria)
+    {
+        if (panelMensaje == null)
+        {
+            panelMensaje = new GameObject("MensajeFinal", typeof(RectTransform), typeof(Image));
+            panelMensaje.transform.SetParent(transform, false);
+            RectTransform panel = panelMensaje.GetComponent<RectTransform>();
+            panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.sizeDelta = new Vector2(900f, 260f);
+            panelMensaje.GetComponent<Image>().color = new Color(0.02f, 0.06f, 0.09f, 0.85f);
+
+            GameObject hijo = new GameObject("Texto", typeof(RectTransform));
+            hijo.transform.SetParent(panelMensaje.transform, false);
+            RectTransform caja = hijo.GetComponent<RectTransform>();
+            caja.anchorMin = Vector2.zero;
+            caja.anchorMax = Vector2.one;
+            caja.offsetMin = caja.offsetMax = Vector2.zero;
+            textoMensaje = hijo.AddComponent<TextMeshProUGUI>();
+            textoMensaje.alignment = TextAlignmentOptions.Center;
+            textoMensaje.fontSize = 52;
+        }
+        textoMensaje.text = texto + "\n<size=60%>Presiona Iniciar para jugar otra</size>";
+        textoMensaje.color = esVictoria ? new Color(0.22f, 0.83f, 0.93f) : colorPeligro;   // cian o rojo
+        panelMensaje.SetActive(true);
+    }
+
+    /// <summary>Pausa desde código (partida terminada o sin conexión al servidor).</summary>
+    public void Detener()
+    {
+        corriendo = false;
+        ActualizarBotones();
+    }
+
+    // ---------- Controles ----------
 
     private void OnIniciar()
     {
@@ -133,17 +177,4 @@ public class HUDController : MonoBehaviour
         pausarButton.interactable = corriendo;
         estrategiaDropdown.interactable = !corriendo;
     }
-
-    // ---------- Solo para la demo: valores de prueba con teclas ----------
-#if UNITY_EDITOR
-    private int demoTurno, demoRescatados, demoPerdidos, demoDanio;
-
-    private void Update()
-    {
-        if (Input.GetKeyDown(KeyCode.Alpha1)) SetTurno(++demoTurno);
-        if (Input.GetKeyDown(KeyCode.Alpha2)) SetRescatados(demoRescatados = Mathf.Min(demoRescatados + 1, MaxRescatados));
-        if (Input.GetKeyDown(KeyCode.Alpha3)) SetPerdidos(demoPerdidos = Mathf.Min(demoPerdidos + 1, MaxPerdidos));
-        if (Input.GetKeyDown(KeyCode.Alpha4)) SetDanio(demoDanio = Mathf.Min(demoDanio + 1, MaxDanio));
-    }
-#endif
 }
