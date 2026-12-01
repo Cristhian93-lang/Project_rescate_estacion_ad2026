@@ -14,6 +14,8 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Unity reproduce los eventos de cada turno en orden (el escuadrón camina celda por celda, compuertas, esporas, criaturas, eclosión con destello, escoltar, rescatar, derribado) y muestra un mensaje de fin de partida en el HUD; servidor de prueba con eventos (30/11/2026).
 - Cámara inclinada en perspectiva (55°) que gira alrededor de la estación con Q y E, para ver los muros de frente, los pasillos, los daños y los efectos (30/11/2026).
 - Servidor real en servidor/server.py (basado en tc2008B_server.py de clase, puerto 8585) con el modelo de la estación en servidor/modelo.py, que lee final.txt, crea al escuadrón en el hangar y aplica el fin de turno (dados, eclosión, flashover, derribados a la enfermería, pilotos perdidos y reposición de señales) hasta victoria o derrota; partida de prueba sin Unity servidor/main_prueba.py y escuadrón de mentira mientras se terminan los agentes (30/11/2026).
+- Agente Escuadron con la estrategia aleatoria en `servidor/agentes.py` (30/11/2026).
+
 
 ### Changed
 - Docs: nombres del reparto corregidos, PA iniciales en 0, compuertas destruidas sin abrir/cerrar, reglas de eclosión, trajes vacíos y derribados, y daño máximo 24 en el diseño de agentes (30/11/2026).
@@ -30,4 +32,3 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - HUD de la simulación con turno, rescatados x/7, perdidos x/4, daño al casco x/25 con barra y colores de alerta, controles de iniciar, pausar y velocidad, y selector de estrategia; prefab en `Prefabs/UI` y tag `HUD` (18/11/2026).
 - Documentación del diseño de agentes en `docs/diseno_agentes.md` (18/11/2026).
 - HUD integrado en la escena Estacion con EventSystem para los controles (18/11/2026).
-- Agente Escuadron con la estrategia aleatoria en `servidor/agentes.py` (30/11/2026).
