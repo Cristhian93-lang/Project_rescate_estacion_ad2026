@@ -55,6 +55,9 @@ public class HUDController : MonoBehaviour
 
     private void Start()
     {
+        // Tipografía y estilo sci-fi (EstiloHUD.cs), sin tocar el prefab.
+        if (GetComponent<EstiloHUD>() == null) gameObject.AddComponent<EstiloHUD>();
+
         // Opciones del selector de estrategia
         estrategiaDropdown.ClearOptions();
         estrategiaDropdown.AddOptions(new System.Collections.Generic.List<string> { "Aleatoria", "Mejorada" });
@@ -87,27 +90,34 @@ public class HUDController : MonoBehaviour
 
     public void SetTurno(int turno)
     {
-        turnoText.text = $"Turno {turno}";
+        turnoText.text = Indicador("TURNO", $"{turno}");
     }
 
     public void SetRescatados(int n)
     {
-        rescatadosText.text = $"Rescatados {n}/{MaxRescatados}";
+        rescatadosText.text = Indicador("RESCATADOS", $"{n}<color=#8FA3B3>/{MaxRescatados}</color>");
         rescatadosText.color = colorNormal;
     }
 
     public void SetPerdidos(int n)
     {
-        perdidosText.text = $"Perdidos {n}/{MaxPerdidos}";
+        perdidosText.text = Indicador("PERDIDOS", $"{n}<color=#8FA3B3>/{MaxPerdidos}</color>");
         perdidosText.color = n >= MaxPerdidos - 1 ? colorPeligro : (n > 0 ? colorAlerta : colorNormal);
     }
 
     public void SetDanio(int n)
     {
-        danioText.text = $"Daño al casco {n}/{MaxDanio}";
+        danioText.text = Indicador("CASCO", $"{n}<color=#8FA3B3>/{MaxDanio}</color>");
         float pct = (float)n / MaxDanio;
         danioText.color = pct >= 0.75f ? colorPeligro : (pct >= 0.5f ? colorAlerta : colorNormal);
         if (danioBar != null) danioBar.value = n;
+        EstiloHUD.ColorBarra(danioBar, pct >= 0.75f ? colorPeligro : (pct >= 0.5f ? colorAlerta : EstiloHUD.Cian));
+    }
+
+    // Etiqueta chica gris y valor grande: "TURNO  12".
+    private static string Indicador(string etiqueta, string valor)
+    {
+        return $"<size=62%><color=#8FA3B3>{etiqueta}</color></size>  <b>{valor}</b>";
     }
 
     // ---------- Paneles creados desde código (no se modifica el prefab del HUD) ----------
@@ -161,6 +171,7 @@ public class HUDController : MonoBehaviour
                 "<color=#38D3EC>»</color> <b>ESCUADRÓN</b>   <color=#38D3EC>aro cian</color> rescatador  ·  " +
                 "<color=#F0A35A>aro ámbar</color> guardián  ·  la línea es su ruta";
             textoBriefing.maxVisibleCharacters = 0;      // se escribe letra por letra
+            EstiloHUD.Fuente(textoBriefing, true);
 
             textoAviso = CrearTexto("Aviso", panelInicio.transform, new Vector2(0.5f, 0f),
                                     new Vector2(0f, 175f), new Vector2(1200f, 50f), new Vector2(0.5f, 0f));
@@ -197,6 +208,7 @@ public class HUDController : MonoBehaviour
         rt.sizeDelta = tamano;
         TextMeshProUGUI texto = obj.AddComponent<TextMeshProUGUI>();
         texto.raycastTarget = false;
+        EstiloHUD.Fuente(texto);
         return texto;
     }
 
@@ -208,6 +220,7 @@ public class HUDController : MonoBehaviour
             textoBitacora = CrearPanel("Bitacora", new Vector2(0f, 1f), new Vector2(20f, -130f),
                                        new Vector2(560f, 290f), 0.7f, out _, new Vector2(0f, 1f));
             textoBitacora.fontSize = 22;
+            EstiloHUD.Fuente(textoBitacora, true);
             textoBitacora.alignment = TextAlignmentOptions.TopLeft;
             textoBitacora.color = Color.white;
         }
@@ -257,6 +270,7 @@ public class HUDController : MonoBehaviour
         caja.offsetMax = new Vector2(-24f, -16f);
         TextMeshProUGUI texto = hijo.AddComponent<TextMeshProUGUI>();
         texto.raycastTarget = false;
+        EstiloHUD.Fuente(texto);
         return texto;
     }
 

@@ -45,6 +45,7 @@ public class VisualizadorEstado : MonoBehaviour
     private static readonly Color ColorRescatador = new Color(0.22f, 0.83f, 0.93f);   // cian
     private static readonly Color ColorGuardian = new Color(0.94f, 0.64f, 0.35f);     // ámbar
     private Material materialLinea;
+    private Material materialParticula;   // círculo suave para esporas y eclosiones
 
     private Transform raizEscuadron, raizAliens, raizSenales;
     private bool primeraVez = true;
@@ -137,6 +138,7 @@ public class VisualizadorEstado : MonoBehaviour
 
             case "eclosion":
                 Destello(estacion.Celda(e.fila, e.col), new Color(1f, 0.5f, 0.1f), 3f);
+                Estallido(estacion.Celda(e.fila, e.col));
                 PonerAlien(e.fila, e.col, "criatura");
                 break;
 
@@ -404,6 +406,7 @@ public class VisualizadorEstado : MonoBehaviour
         GameObject nuevo = Crear(prefab, estacion.Celda(fila, col), raizAliens,
                                  esCriatura ? new Color(0.48f, 0.25f, 0.72f) : new Color(0.45f, 0.8f, 0.3f), true);
         nuevo.name = $"{(esCriatura ? "Criatura" : "Espora")}_{fila}_{col}";
+        if (!esCriatura) NubeDeEsporas(nuevo.transform);       // el "humo" del juego original
         StartCoroutine(Aparecer(nuevo.transform));
         aliens[clave] = nuevo;
         tipoAlien[clave] = tipo;
@@ -518,6 +521,91 @@ public class VisualizadorEstado : MonoBehaviour
             yield return null;
         }
         Destroy(l.gameObject);
+    }
+
+    // Nube de esporas: partículas verdes que flotan alrededor de la espora (el humo de Flash Point).
+    void NubeDeEsporas(Transform espora)
+    {
+        ParticleSystem ps = CrearParticulas("NubeEsporas", espora, false);
+        var main = ps.main;
+        main.loop = true;
+        main.startLifetime = 2.2f;
+        main.startSpeed = 0.08f * estacion.tamCelda;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+        main.startColor = new Color(0.48f, 0.83f, 0.42f, 0.8f);
+        main.gravityModifier = -0.02f;                        // suben despacio
+        main.maxParticles = 40;
+        var emision = ps.emission;
+        emision.rateOverTime = 9f;
+        var forma = ps.shape;
+        forma.shapeType = ParticleSystemShapeType.Sphere;
+        forma.radius = 0.3f * estacion.tamCelda;
+        ps.transform.localPosition = Vector3.up * 0.3f;
+        ps.Play();
+    }
+
+    // Eclosión: estallido de esporas y fragmentos morados y naranjas que salen disparados y se apagan.
+    void Estallido(Vector3 posicion)
+    {
+        ParticleSystem ps = CrearParticulas("Eclosion", null, true);
+        ps.transform.position = posicion + Vector3.up * 0.35f * estacion.tamCelda;
+        var main = ps.main;
+        main.loop = false;
+        main.duration = 0.6f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f * estacion.tamCelda, 2.6f * estacion.tamCelda);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.22f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.69f, 0.48f, 0.88f), new Color(1f, 0.55f, 0.15f));
+        main.gravityModifier = 0.6f;
+        main.simulationSpeed = Velocidad;
+        main.stopAction = ParticleSystemStopAction.Destroy;  // se borra solo al terminar
+        var emision = ps.emission;
+        emision.rateOverTime = 0f;
+        emision.SetBursts(new[] { new ParticleSystem.Burst(0f, 70) });
+        var forma = ps.shape;
+        forma.shapeType = ParticleSystemShapeType.Sphere;
+        forma.radius = 0.15f * estacion.tamCelda;
+        ps.Play();
+    }
+
+    // Crea un sistema de partículas con un material de círculo suave, apagado para configurarlo.
+    ParticleSystem CrearParticulas(string nombre, Transform padre, bool seApaga)
+    {
+        GameObject obj = new GameObject(nombre);
+        if (padre != null) obj.transform.SetParent(padre, false);
+        ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var color = ps.colorOverLifetime;                     // se desvanecen al final
+        color.enabled = true;
+        Gradient degradado = new Gradient();
+        degradado.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
+        color.color = new ParticleSystem.MinMaxGradient(degradado);
+
+        if (materialParticula == null)
+        {
+            materialParticula = new Material(Shader.Find("Sprites/Default"));
+            materialParticula.mainTexture = CirculoSuave();
+        }
+        obj.GetComponent<ParticleSystemRenderer>().material = materialParticula;
+        return ps;
+    }
+
+    // Textura de 32x32 con un círculo que se difumina hacia el borde (para que las partículas no sean cuadros).
+    static Texture2D CirculoSuave()
+    {
+        const int n = 32;
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(n / 2f - 0.5f, n / 2f - 0.5f)) / (n / 2f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d) * Mathf.Clamp01(1f - d)));
+            }
+        tex.Apply();
+        return tex;
     }
 
     // Lo nuevo aparece creciendo desde cero.
