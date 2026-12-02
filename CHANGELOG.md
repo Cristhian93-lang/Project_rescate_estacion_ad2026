@@ -12,6 +12,7 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Modelo con rutas de menor costo (Dijkstra con costo en PA y riesgo), reclamo de tareas, DataCollector y comparación de estrategias con batch_run en `servidor/comparacion.py` (01/12/2026).
 - Agente EscuadronMejorado en `servidor/agentes_mejorados.py`: utilidad (valor × urgencia / costo en PA), reclamo de tareas, rutas con Dijkstra, roles de rescatador y guardián, y parada segura; gana 43.5% de 200 partidas contra 0% de la aleatoria (01/12/2026).
 - Unity muestra la estrategia mejorada: aro de color por rol (cian rescatador, ámbar guardián), línea con la ruta de cada agente, bitácora de eventos, pantalla de inicio tipo transmisión con la cámara orbitando la estación y panel de resultados con las estadísticas de la partida; el servidor de prueba manda roles, rutas y los eventos reclamar y cambiar_rol (02/12/2026).
+- Integración de la estrategia mejorada: la ruta de un agente derribado se limpia (ya no se dibuja desde la enfermería), resultados de la comparación de 200 partidas por estrategia en `docs/datos/` y sección de estrategias y resultados en el README (02/12/2026).
 
 ## [0.2.0] - 30/11/2026
 
