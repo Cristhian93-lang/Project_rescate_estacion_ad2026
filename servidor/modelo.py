@@ -612,6 +612,8 @@ class ModeloEstacion(Model):
                 self.agregar_evento("piloto_perdido", -1, fila, col)
             f2, c2 = self._enfermeria_cercana(fila, col)
             self.liberar(agente)  # desde la enfermería ya no le conviene esa tarea
+            if hasattr(agente, "ruta"):
+                agente.ruta = []  # su ruta vieja ya no sirve desde la enfermería (Unity la dibujaría chueca)
             agente.escoltando = False
             agente.derribado = True
             agente.fila, agente.col = f2, c2
