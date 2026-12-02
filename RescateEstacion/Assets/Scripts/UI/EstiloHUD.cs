@@ -47,7 +47,10 @@ public class EstiloHUD : MonoBehaviour
 
         EstiloBarraSuperior();
         foreach (Button b in GetComponentsInChildren<Button>(true))
+        {
             EstiloBoton(b.gameObject, b.name == "IniciarButton");   // Iniciar es el botón principal
+            b.onClick.AddListener(() => SonidosEstacion.Reproducir("boton"));
+        }
         foreach (TMP_Dropdown d in GetComponentsInChildren<TMP_Dropdown>(true)) EstiloDropdown(d);
         EstiloBarraDanio();
         ControlesEnColumna();

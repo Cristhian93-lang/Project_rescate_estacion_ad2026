@@ -17,7 +17,8 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - HUD rediseñado: tipografía Chakra Petch, barra superior oscura con línea cian, indicadores con etiqueta y valor, barra de daño que cambia de color y botones biselados (esquinas cortadas, Iniciar relleno de cian) y lista de estrategias sin encimarse (02/12/2026).
 - El escuadrón camina con su animación (menú Rescate > Animación de caminar del escuadrón), se apaga la esfera blanca que se coló en los modelos al convertirlos a FBX, el traje vacío se ve un momento y se desvanece al revelar una falsa alarma, la bitácora dice si se encontró un piloto o un traje vacío y ocupa menos espacio (02/12/2026).
 - Los personajes se colocan con los pies en el piso (ya no flotan sin la esfera) y los controles del HUD pasan a una columna a la derecha para no tapar el hangar (02/12/2026).
-- Enfermerías visibles en las 4 esquinas del hangar (cruz verde en el piso, plataforma con módulo médico y luz verde), los agentes caminan por el centro de las celdas para cruzar las puertas sin atravesar el marco, el piloto escoltado va detrás del agente y la bitácora ya no repite la misma tarea (02/12/2026).
+- Enfermerías visibles en las 4 esquinas del hangar (cruz verde en el piso, plataforma con módulo médico y luz verde), los agentes caminan por el centro de las celdas para cruzar las puertas sin atravesar el marco, el piloto escoltado va detrás del agente, la bitácora ya no repite la misma tarea y los destellos son suaves y como máximo 3 por segundo para no causar molestias a personas fotosensibles (02/12/2026).
+- Ambientación alrededor de la estación: casco con borde de luz, paneles solares, antenas, equipo acomodado (computadoras, tubos y cápsulas), estrellas, nebulosa y un planeta; música espacial compuesta por código y efectos de sonido sintetizados (eclosión, compuertas, rescate, derribado, etc.), sin archivos de audio; tecla M para silenciar (02/12/2026).
 
 ## [0.2.0] - 30/11/2026
 

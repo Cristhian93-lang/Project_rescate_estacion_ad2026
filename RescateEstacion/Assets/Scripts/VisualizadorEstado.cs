@@ -19,6 +19,8 @@ public class VisualizadorEstado : MonoBehaviour
     public GameObject prefabParedDanada;
     [Tooltip("Módulo médico que se pone junto a cada esquina del hangar (enfermería).")]
     public GameObject prefabEnfermeria;
+    [Tooltip("Equipo que se reparte en el casco alrededor de la estación (computadoras, tubos, cápsulas).")]
+    public GameObject[] prefabsDecoracion;
 
     [Header("Tiempos (a velocidad x1)")]
     [Tooltip("Celdas por segundo al caminar.")]
@@ -56,6 +58,14 @@ public class VisualizadorEstado : MonoBehaviour
 
     float Velocidad => hud != null ? hud.Velocidad : 1f;
 
+    // Ambientación (espacio, casco, equipo) y sonidos: se crean desde el inicio, antes de la partida.
+    void Start()
+    {
+        gameObject.AddComponent<AmbienteEstacion>().Construir(estacion, prefabsDecoracion);
+        CrearEnfermerias();
+        if (FindAnyObjectByType<SonidosEstacion>() == null) gameObject.AddComponent<SonidosEstacion>();
+    }
+
     public void Aplicar(EstadoJuego estado)
     {
         if (primeraVez)
@@ -66,7 +76,6 @@ public class VisualizadorEstado : MonoBehaviour
             raizSenales = Vaciar("SenalesDeVida");
             raizEscuadron = new GameObject("Escuadron").transform;
             raizEscuadron.SetParent(estacion.transform, false);
-            CrearEnfermerias();
             primeraVez = false;
         }
         StartCoroutine(Reproducir(estado));
@@ -94,6 +103,7 @@ public class VisualizadorEstado : MonoBehaviour
         Debug.Log($"[Turno {estado.turno}] {e.tipo} agente {e.agente} en ({e.fila}, {e.col})");
         string linea = TextoBitacora(e, estado);
         if (linea != null) hud.AgregarBitacora(linea);
+        SonidosEstacion.Reproducir(SonidoDe(e.tipo));
 
         switch (e.tipo)
         {
@@ -445,6 +455,14 @@ public class VisualizadorEstado : MonoBehaviour
             prefabEnfermeria = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Decoracion/Capsula.prefab");
             UnityEditor.EditorUtility.SetDirty(this);   // para que se guarde en la escena
         }
+        if (prefabsDecoracion == null || prefabsDecoracion.Length == 0)
+        {
+            prefabsDecoracion = new[] {
+                UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Decoracion/Computadora.prefab"),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Decoracion/TuboExperimento.prefab"),
+                UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Decoracion/Capsula.prefab") };
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
     }
 #endif
 
@@ -507,6 +525,24 @@ public class VisualizadorEstado : MonoBehaviour
     }
 
     // Lo importante del turno en palabras, para la bitácora del HUD. null = no se anota.
+    // Qué sonido lleva cada evento (null = ninguno).
+    static string SonidoDe(string tipo)
+    {
+        switch (tipo)
+        {
+            case "eclosion": return "eclosion";
+            case "nueva_espora": return "espora";
+            case "nueva_criatura": return "criatura";
+            case "abrir_compuerta":
+            case "cerrar_compuerta": return "compuerta";
+            case "rescatar": return "rescate";
+            case "derribado": return "derribado";
+            case "piloto_perdido": return "perdido";
+            case "revelar": return "revelar";
+            default: return null;
+        }
+    }
+
     // Última tarea que anunció cada agente: el servidor repite "reclamar" cada turno con la
     // misma celda y la bitácora se llenaba de renglones iguales.
     private readonly Dictionary<int, Vector2Int> ultimoReclamo = new Dictionary<int, Vector2Int>();
@@ -652,25 +688,33 @@ public class VisualizadorEstado : MonoBehaviour
 
     // ============================================================ efectos
     // Destello de luz que se apaga solo (eclosión naranja, derribado rojo, rescate verde).
+    // Destello suave: sube y baja poco a poco, con poca intensidad y siempre dura 0.8 s reales
+    // (aunque la simulación vaya en x4), para no hacer parpadeos rápidos en pantalla
+    // (pauta de accesibilidad: nada que destelle más de 3 veces por segundo).
     void Destello(Vector3 posicion, Color color, float alcance = 2f)
     {
+        if (Time.unscaledTime - ultimoDestello < 0.35f) return;   // como máximo ~3 por segundo
+        ultimoDestello = Time.unscaledTime;
         GameObject luz = new GameObject("Destello");
         luz.transform.position = posicion + Vector3.up * 0.6f * estacion.tamCelda;
         Light l = luz.AddComponent<Light>();
         l.type = LightType.Point;
         l.color = color;
         l.range = alcance * estacion.tamCelda;
-        l.intensity = 6f;
+        l.intensity = 0f;
         StartCoroutine(Apagar(l));
     }
 
+    private float ultimoDestello = -10f;
+    const float IntensidadDestello = 2.5f;
+
     IEnumerator Apagar(Light l)
     {
-        float t = 0f, duracion = 0.6f;
+        float t = 0f, duracion = 0.8f;
         while (t < duracion)
         {
-            t += Time.deltaTime * Velocidad;
-            l.intensity = Mathf.Lerp(6f, 0f, t / duracion);
+            t += Time.unscaledDeltaTime;
+            l.intensity = IntensidadDestello * Mathf.Sin(Mathf.Clamp01(t / duracion) * Mathf.PI);   // sube y baja suave
             yield return null;
         }
         Destroy(l.gameObject);

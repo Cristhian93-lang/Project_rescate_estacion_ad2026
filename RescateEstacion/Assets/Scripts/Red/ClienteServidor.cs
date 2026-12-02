@@ -39,6 +39,7 @@ public class ClienteServidor : MonoBehaviour
             partidaTerminada = true;
             hud.Detener();
             hud.MostrarMensaje(TextoFinal(ultimoEstado), ultimoEstado.estado_partida == "victoria");
+            SonidosEstacion.Reproducir(ultimoEstado.estado_partida == "victoria" ? "rescate" : "perdido");
             Debug.Log($"[Cliente] Partida terminada: {ultimoEstado.estado_partida}.");
             return;
         }
