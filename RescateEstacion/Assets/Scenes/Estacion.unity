@@ -604,6 +604,7 @@ MonoBehaviour:
   hud: {fileID: 1841168498}
   prefabCompuertaAbierta: {fileID: 8585155861449210781, guid: 2141654e1b090417f9d1cd92af85c008, type: 3}
   prefabParedDanada: {fileID: 1988065354968400188, guid: a2acb9d6ccbf94403a32d1e044a52d06, type: 3}
+  prefabEnfermeria: {fileID: 3656978033168018273, guid: d9640e1e046b2468fa75e27bff7caa1d, type: 3}
   velocidadMovimiento: 3
   pausaEvento: 0.25
 --- !u!114 &1145317147

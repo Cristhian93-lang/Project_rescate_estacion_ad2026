@@ -50,6 +50,37 @@ public class EstiloHUD : MonoBehaviour
             EstiloBoton(b.gameObject, b.name == "IniciarButton");   // Iniciar es el botón principal
         foreach (TMP_Dropdown d in GetComponentsInChildren<TMP_Dropdown>(true)) EstiloDropdown(d);
         EstiloBarraDanio();
+        ControlesEnColumna();
+    }
+
+    // Los botones abajo al centro tapaban el hangar de abajo: se acomodan en una columna
+    // a la derecha de la pantalla, donde no hay estación.
+    void ControlesEnColumna()
+    {
+        Transform controles = BuscarHijo(transform, "Controles");
+        if (controles == null) return;
+        HorizontalLayoutGroup fila = controles.GetComponent<HorizontalLayoutGroup>();
+        if (fila != null) fila.enabled = false;            // se acomodan a mano
+        Image fondo = controles.GetComponent<Image>();
+        if (fondo != null) fondo.color = new Color(0f, 0f, 0f, 0f);
+
+        const float ancho = 240f, alto = 62f, espacio = 14f;
+        int n = controles.childCount;
+        RectTransform rt = (RectTransform)controles;
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(1f, 0.5f);
+        rt.anchoredPosition = new Vector2(-28f, -30f);
+        rt.sizeDelta = new Vector2(ancho, n * alto + (n - 1) * espacio);
+
+        for (int i = 0; i < n; i++)
+        {
+            RectTransform b = (RectTransform)controles.GetChild(i);
+            b.anchorMin = new Vector2(0f, 1f);
+            b.anchorMax = new Vector2(1f, 1f);
+            b.pivot = new Vector2(0.5f, 1f);
+            b.sizeDelta = new Vector2(0f, alto);
+            b.anchoredPosition = new Vector2(0f, -i * (alto + espacio));
+        }
     }
 
     // Barra de arriba: fondo oscuro translúcido con una línea cian abajo.

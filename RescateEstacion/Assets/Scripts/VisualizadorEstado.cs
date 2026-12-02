@@ -17,6 +17,8 @@ public class VisualizadorEstado : MonoBehaviour
     [Header("Prefabs que no tiene ConstructorEstacion")]
     public GameObject prefabCompuertaAbierta;
     public GameObject prefabParedDanada;
+    [Tooltip("Módulo médico que se pone junto a cada esquina del hangar (enfermería).")]
+    public GameObject prefabEnfermeria;
 
     [Header("Tiempos (a velocidad x1)")]
     [Tooltip("Celdas por segundo al caminar.")]
@@ -30,6 +32,7 @@ public class VisualizadorEstado : MonoBehaviour
     // Lo que hay en la escena, guardado por id o por celda ("fila,col").
     private readonly Dictionary<int, GameObject> agentes = new Dictionary<int, GameObject>();
     private readonly Dictionary<int, Vector3> destinos = new Dictionary<int, Vector3>();
+    private readonly Dictionary<int, Vector2Int> celdaAgente = new Dictionary<int, Vector2Int>();   // (fila, col)
     private readonly Dictionary<int, GameObject> escoltas = new Dictionary<int, GameObject>();
     private readonly Dictionary<string, GameObject> aliens = new Dictionary<string, GameObject>();
     private readonly Dictionary<string, string> tipoAlien = new Dictionary<string, string>();
@@ -63,6 +66,7 @@ public class VisualizadorEstado : MonoBehaviour
             raizSenales = Vaciar("SenalesDeVida");
             raizEscuadron = new GameObject("Escuadron").transform;
             raizEscuadron.SetParent(estacion.transform, false);
+            CrearEnfermerias();
             primeraVez = false;
         }
         StartCoroutine(Reproducir(estado));
@@ -96,7 +100,17 @@ public class VisualizadorEstado : MonoBehaviour
             case "mover":
                 if (agentes.ContainsKey(e.agente))
                 {
-                    destinos[e.agente] = PosicionAgente(e.agente, e.fila, e.col);
+                    // Por el centro de las celdas: así cruza las puertas por en medio y no
+                    // atraviesa el marco. Si estaba recorrido a un lado (fin de turno), primero
+                    // regresa al centro de su celda y luego camina a la siguiente.
+                    if (celdaAgente.ContainsKey(e.agente))
+                    {
+                        Vector2Int c = celdaAgente[e.agente];
+                        destinos[e.agente] = estacion.Celda(c.x, c.y);
+                        yield return EsperarLlegada();
+                    }
+                    destinos[e.agente] = estacion.Celda(e.fila, e.col);
+                    celdaAgente[e.agente] = new Vector2Int(e.fila, e.col);
                     yield return EsperarLlegada();
                 }
                 yield break;                         // caminar no lleva pausa extra
@@ -111,6 +125,7 @@ public class VisualizadorEstado : MonoBehaviour
                     Vector3 enfermeria = PosicionAgente(e.agente, e.fila2, e.col2);
                     agentes[e.agente].transform.position = enfermeria;   // aparece en la enfermería
                     destinos[e.agente] = enfermeria;
+                    celdaAgente[e.agente] = new Vector2Int(e.fila2, e.col2);
                     PonerEscolta(e.agente, false);
                 }
                 break;
@@ -255,6 +270,7 @@ public class VisualizadorEstado : MonoBehaviour
         foreach (AgenteDatos a in estado.agentes)
         {
             destinos[a.id] = PosicionAgente(a.id, a.fila, a.col);
+            celdaAgente[a.id] = new Vector2Int(a.fila, a.col);
             PonerEscolta(a.id, a.escoltando);
             PonerRol(a.id, a.rol);
             PonerRuta(a);
@@ -295,10 +311,11 @@ public class VisualizadorEstado : MonoBehaviour
             Vector3 posicion = PosicionAgente(a.id, a.fila, a.col);
             GameObject prefab = estacion.prefabsEscuadron.Length > 0
                 ? estacion.prefabsEscuadron[a.id % estacion.prefabsEscuadron.Length] : null;
-            GameObject nuevo = Crear(prefab, posicion, raizEscuadron, new Color(0.2f, 0.8f, 0.9f));
+            GameObject nuevo = Crear(prefab, posicion, raizEscuadron, new Color(0.2f, 0.8f, 0.9f), false, true);
             nuevo.name = $"Escuadron_{a.id}";
             agentes[a.id] = nuevo;
             destinos[a.id] = posicion;
+            celdaAgente[a.id] = new Vector2Int(a.fila, a.col);
         }
     }
 
@@ -309,9 +326,9 @@ public class VisualizadorEstado : MonoBehaviour
         bool tiene = escoltas.ContainsKey(id);
         if (escoltando && !tiene)
         {
-            GameObject piloto = Crear(ConstructorEstacion.Elegir(estacion.prefabsPrototipo), Vector3.zero,
-                                      agentes[id].transform, new Color(0.9f, 0.9f, 0.3f));
-            piloto.transform.localPosition = new Vector3(0.25f, 0f, -0.25f) * estacion.tamCelda;
+            GameObject piloto = Crear(ConstructorEstacion.Elegir(estacion.prefabsPrototipo), agentes[id].transform.position,
+                                      agentes[id].transform, new Color(0.9f, 0.9f, 0.3f), false, true);
+            piloto.transform.localPosition = new Vector3(0f, 0f, -0.3f) * estacion.tamCelda;   // atrás, no al lado (no choca con los marcos)
             piloto.transform.localScale *= 0.7f;
             piloto.name = "PilotoEscoltado";
             escoltas[id] = piloto;
@@ -327,9 +344,109 @@ public class VisualizadorEstado : MonoBehaviour
     Vector3 PosicionAgente(int id, int fila, int col)
     {
         float angulo = id * 60f * Mathf.Deg2Rad;
-        Vector3 desfase = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * 0.22f * estacion.tamCelda;
+        Vector3 desfase = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * 0.18f * estacion.tamCelda;
         return estacion.Celda(fila, col) + desfase;
     }
+
+    // ============================================================ enfermerías
+    // Las enfermerías son las 4 esquinas del hangar (ahí aparecen los derribados). Para que se vean:
+    // una cruz verde en el piso de la esquina y, afuera de la esquina, una plataforma con un módulo
+    // médico (la cápsula). No cambia el tablero: las coordenadas del servidor siguen igual.
+    void CrearEnfermerias()
+    {
+        Transform raiz = new GameObject("Enfermerias").transform;
+        raiz.SetParent(estacion.transform, false);
+        int ultimaFila = ConstructorEstacion.FILAS + 1, ultimaCol = ConstructorEstacion.COLUMNAS + 1;
+        int[,] esquinas = { { 0, 0 }, { 0, ultimaCol }, { ultimaFila, 0 }, { ultimaFila, ultimaCol } };
+        float t = estacion.tamCelda;
+        Color verde = new Color(0.25f, 0.95f, 0.55f);
+
+        for (int i = 0; i < 4; i++)
+        {
+            int f = esquinas[i, 0], c = esquinas[i, 1];
+            Vector3 centro = estacion.Celda(f, c);
+            // Hacia afuera de la estación, en diagonal.
+            Vector3 afuera = new Vector3(c == 0 ? -1f : 1f, 0f, f == 0 ? 1f : -1f);
+            Vector3 lugar = centro + afuera * t;
+
+            // Cruz en el piso de la esquina (dos barras planas que brillan).
+            for (int k = 0; k < 2; k++)
+            {
+                GameObject barra = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(barra.GetComponent<Collider>());
+                barra.name = "Cruz";
+                barra.transform.SetParent(raiz, false);
+                barra.transform.position = centro + Vector3.up * 0.015f;
+                barra.transform.localScale = k == 0 ? new Vector3(0.55f * t, 0.01f, 0.16f * t) : new Vector3(0.16f * t, 0.01f, 0.55f * t);
+                Pintar(barra, verde, 1.5f);
+            }
+
+            // Plataforma afuera de la esquina, con el módulo médico encima.
+            GameObject piso = estacion.prefabPisoHangar != null
+                ? Instantiate(estacion.prefabPisoHangar, lugar, Quaternion.identity, raiz)
+                : GameObject.CreatePrimitive(PrimitiveType.Cube);
+            piso.name = "PlataformaEnfermeria";
+            if (estacion.prefabPisoHangar == null)
+            {
+                piso.transform.SetParent(raiz, false);
+                piso.transform.position = lugar + Vector3.down * 0.05f;
+                piso.transform.localScale = new Vector3(t, 0.1f, t);
+            }
+
+            if (prefabEnfermeria != null)
+            {
+                GameObject modulo = Crear(prefabEnfermeria, lugar, raiz, verde, false, true);
+                modulo.name = "ModuloMedico";
+                AjustarTamano(modulo, 0.8f * t);
+                // Que mire hacia la esquina, donde aparecen los derribados.
+                Vector3 haciaEsquina = -afuera;
+                modulo.transform.rotation = Quaternion.LookRotation(haciaEsquina);
+            }
+
+            // Luz verde suave para que se distinga desde lejos.
+            GameObject luz = new GameObject("LuzEnfermeria");
+            luz.transform.SetParent(raiz, false);
+            luz.transform.position = (centro + lugar) * 0.5f + Vector3.up * 1.2f * t;
+            Light l = luz.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.color = verde;
+            l.range = 2.2f * t;
+            l.intensity = 1.5f;
+        }
+    }
+
+    // Escala el modelo para que su lado más grande mida "medida" (los assets traen tamaños distintos).
+    static void AjustarTamano(GameObject go, float medida)
+    {
+        Renderer[] rs = go.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) return;
+        Bounds b = rs[0].bounds;
+        foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+        float mayor = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+        if (mayor > 0.0001f) go.transform.localScale *= medida / mayor;
+    }
+
+    static void Pintar(GameObject go, Color color, float brillo)
+    {
+        Renderer r = go.GetComponent<Renderer>();
+        Shader s = Shader.Find("Universal Render Pipeline/Unlit");
+        if (r == null || s == null) return;
+        Material m = new Material(s);
+        m.SetColor("_BaseColor", color * brillo);
+        r.material = m;
+    }
+
+#if UNITY_EDITOR
+    // Si no se asignó el módulo médico en el Inspector, se usa la cápsula de Prefabs/Decoracion.
+    void OnValidate()
+    {
+        if (prefabEnfermeria == null)
+        {
+            prefabEnfermeria = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Decoracion/Capsula.prefab");
+            UnityEditor.EditorUtility.SetDirty(this);   // para que se guarde en la escena
+        }
+    }
+#endif
 
     // ============================================================ roles, rutas y bitácora (0.3.0)
     // Aro plano de color debajo del agente: cian rescatador, ámbar guardián; sin aro en la aleatoria.
@@ -390,9 +507,19 @@ public class VisualizadorEstado : MonoBehaviour
     }
 
     // Lo importante del turno en palabras, para la bitácora del HUD. null = no se anota.
+    // Última tarea que anunció cada agente: el servidor repite "reclamar" cada turno con la
+    // misma celda y la bitácora se llenaba de renglones iguales.
+    private readonly Dictionary<int, Vector2Int> ultimoReclamo = new Dictionary<int, Vector2Int>();
+
     string TextoBitacora(EventoDatos e, EstadoJuego estado)
     {
         string quien = $"Escuadrón {e.agente}";
+        if (e.tipo == "reclamar")
+        {
+            Vector2Int celda = new Vector2Int(e.fila, e.col);
+            if (ultimoReclamo.TryGetValue(e.agente, out Vector2Int antes) && antes == celda) return null;
+            ultimoReclamo[e.agente] = celda;
+        }
         switch (e.tipo)
         {
             case "rescatar": return $"<color=#38D3EC>{quien} rescató a un piloto</color>";
@@ -452,7 +579,7 @@ public class VisualizadorEstado : MonoBehaviour
 
         bool esPiloto = tipo == "piloto";
         GameObject prefab = esPiloto ? ConstructorEstacion.Elegir(estacion.prefabsPrototipo) : estacion.prefabSenal;
-        GameObject nuevo = Crear(prefab, estacion.Celda(fila, col), raizSenales, new Color(0.12f, 0.56f, 0.84f));
+        GameObject nuevo = Crear(prefab, estacion.Celda(fila, col), raizSenales, new Color(0.12f, 0.56f, 0.84f), false, esPiloto);
         nuevo.name = $"{(esPiloto ? "Piloto" : "Senal")}_{fila}_{col}";
         StartCoroutine(Aparecer(nuevo.transform));
         senales[clave] = nuevo;
@@ -638,7 +765,7 @@ public class VisualizadorEstado : MonoBehaviour
     IEnumerator TrajeVacio(int fila, int col)
     {
         GameObject traje = Crear(ConstructorEstacion.Elegir(estacion.prefabsPrototipo), estacion.Celda(fila, col),
-                                 raizSenales, Color.gray);
+                                 raizSenales, Color.gray, false, true);
         traje.name = $"TrajeVacio_{fila}_{col}";
         foreach (Renderer r in traje.GetComponentsInChildren<Renderer>())
             r.material.color = new Color(0.35f, 0.38f, 0.42f);
@@ -680,10 +807,31 @@ public class VisualizadorEstado : MonoBehaviour
         return lista;
     }
 
-    /// <summary>Crea el prefab; si falta, una esfera de color (como el graybox).</summary>
-    GameObject Crear(GameObject prefab, Vector3 posicion, Transform padre, Color color, bool girarAlAzar = false)
+    /// <summary>
+    /// Crea el prefab; si falta, una esfera de color (como el graybox).
+    /// alPiso: el modelo va dentro de un objeto vacío y se baja hasta que sus pies toquen el piso
+    /// (los modelos del Space Kit tenían los pies arriba de una esfera que se quitó).
+    /// </summary>
+    GameObject Crear(GameObject prefab, Vector3 posicion, Transform padre, Color color, bool girarAlAzar = false, bool alPiso = false)
     {
         Quaternion giro = girarAlAzar ? Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) : Quaternion.identity;
+        if (prefab != null && alPiso)
+        {
+            GameObject contenedor = new GameObject(prefab.name);
+            contenedor.transform.SetParent(padre);
+            contenedor.transform.SetPositionAndRotation(posicion, giro);
+            GameObject modelo = Instantiate(prefab, posicion, giro, contenedor.transform);
+            float piso = posicion.y;
+            bool hay = false;
+            float minimo = 0f;
+            foreach (Renderer r in modelo.GetComponentsInChildren<Renderer>())   // solo los activos
+            {
+                if (!hay || r.bounds.min.y < minimo) minimo = r.bounds.min.y;
+                hay = true;
+            }
+            if (hay) modelo.transform.position += Vector3.up * (piso - minimo);
+            return contenedor;
+        }
         if (prefab != null) return Instantiate(prefab, posicion, giro, padre);
 
         GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
