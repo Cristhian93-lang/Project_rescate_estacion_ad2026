@@ -248,3 +248,6 @@ class Escuadron(Agent):
                 break
 
 
+# La estrategia mejorada está en agentes_mejorados.py. La importamos aquí al final (cuando Escuadron
+# ya existe) porque el modelo busca las dos clases dentro de agentes.py (ESTRATEGIAS en modelo.py).
+from agentes_mejorados import EscuadronMejorado
