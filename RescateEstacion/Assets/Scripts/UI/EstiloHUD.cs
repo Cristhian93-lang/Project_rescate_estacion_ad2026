@@ -46,7 +46,8 @@ public class EstiloHUD : MonoBehaviour
         foreach (TMP_Text t in GetComponentsInChildren<TMP_Text>(true)) Fuente(t);
 
         EstiloBarraSuperior();
-        foreach (Button b in GetComponentsInChildren<Button>(true)) EstiloBoton(b.gameObject);
+        foreach (Button b in GetComponentsInChildren<Button>(true))
+            EstiloBoton(b.gameObject, b.name == "IniciarButton");   // Iniciar es el botón principal
         foreach (TMP_Dropdown d in GetComponentsInChildren<TMP_Dropdown>(true)) EstiloDropdown(d);
         EstiloBarraDanio();
     }
@@ -74,65 +75,112 @@ public class EstiloHUD : MonoBehaviour
             t.characterSpacing = 2f;
     }
 
-    // Botón oscuro con borde cian y texto en mayúsculas con letras separadas.
-    void EstiloBoton(GameObject boton)
+    // Botón con esquinas cortadas en diagonal (biselado), como los paneles de una nave.
+    // El principal (Iniciar) va relleno de cian con texto oscuro; los demás, oscuros con borde cian.
+    void EstiloBoton(GameObject boton, bool principal)
     {
         Image fondo = boton.GetComponent<Image>();
         if (fondo != null)
         {
-            fondo.sprite = null;                    // sin el sprite redondeado gris por defecto
-            fondo.color = Color.white;              // el color lo ponen los ColorBlock
+            fondo.sprite = principal ? SpritePrincipal : SpriteSecundario;
+            fondo.type = Image.Type.Sliced;         // las esquinas no se deforman al estirar
+            fondo.color = Color.white;
         }
         Selectable s = boton.GetComponent<Selectable>();
         if (s != null)
         {
-            ColorBlock c = s.colors;
-            c.normalColor = new Color(0.04f, 0.10f, 0.14f, 0.92f);
-            c.highlightedColor = new Color(0.07f, 0.20f, 0.26f, 0.95f);
-            c.pressedColor = new Color(0.12f, 0.45f, 0.52f, 1f);
+            ColorBlock c = s.colors;                // el color lo da el sprite; esto solo lo aclara u oscurece
+            c.normalColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+            c.highlightedColor = Color.white;
+            c.pressedColor = new Color(0.6f, 0.95f, 1f, 1f);
             c.selectedColor = c.normalColor;
-            c.disabledColor = new Color(0.03f, 0.06f, 0.08f, 0.55f);
-            c.colorMultiplier = 1f;
+            c.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.45f);
+            c.colorMultiplier = 1.15f;
             s.colors = c;
         }
         Outline borde = boton.GetComponent<Outline>();
-        if (borde == null) borde = boton.AddComponent<Outline>();
-        borde.effectColor = new Color(Cian.r, Cian.g, Cian.b, 0.8f);
-        borde.effectDistance = new Vector2(1.5f, -1.5f);
+        if (borde != null) Destroy(borde);
 
         foreach (TMP_Text t in boton.GetComponentsInChildren<TMP_Text>(true))
         {
-            t.color = Cian;
+            if (t.transform.IsChildOf(boton.transform) && t.GetComponentInParent<ScrollRect>() != null) continue; // lista del dropdown
+            t.color = principal ? new Color(0.02f, 0.08f, 0.11f) : Cian;
             t.fontStyle = FontStyles.UpperCase;
-            t.characterSpacing = 6f;
+            t.characterSpacing = 4f;
+            t.textWrappingMode = TextWrappingModes.NoWrap;   // que nunca se parta en dos renglones
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 16f;
+            t.fontSizeMax = 30f;
         }
     }
 
     void EstiloDropdown(TMP_Dropdown d)
     {
-        EstiloBoton(d.gameObject);
-        // La lista que se despliega también va oscura.
-        if (d.template != null)
+        EstiloBoton(d.gameObject, false);
+        if (d.template == null) return;
+
+        // La lista que se despliega: oscura, con renglones altos para que las opciones no se encimen.
+        const float altoRenglon = 54f;
+        Image fondoLista = d.template.GetComponent<Image>();
+        if (fondoLista != null) { fondoLista.sprite = SpriteSecundario; fondoLista.type = Image.Type.Sliced; fondoLista.color = Color.white; }
+        d.template.sizeDelta = new Vector2(d.template.sizeDelta.x, altoRenglon * d.options.Count + 16f);
+
+        foreach (Toggle item in d.template.GetComponentsInChildren<Toggle>(true))
         {
-            Image fondoLista = d.template.GetComponent<Image>();
-            if (fondoLista != null) { fondoLista.sprite = null; fondoLista.color = FondoOscuro; }
-            foreach (TMP_Text t in d.template.GetComponentsInChildren<TMP_Text>(true))
-            {
-                Fuente(t);
-                t.color = Color.white;
-                t.fontStyle = FontStyles.UpperCase;
-                t.characterSpacing = 4f;
-            }
-            foreach (Toggle item in d.template.GetComponentsInChildren<Toggle>(true))
-            {
-                ColorBlock c = item.colors;
-                c.normalColor = new Color(0.04f, 0.10f, 0.14f, 1f);
-                c.highlightedColor = new Color(0.10f, 0.35f, 0.42f, 1f);
-                c.pressedColor = c.highlightedColor;
-                c.selectedColor = c.normalColor;
-                item.colors = c;
-            }
+            RectTransform rt = (RectTransform)item.transform;
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, altoRenglon);
+            ColorBlock c = item.colors;
+            c.normalColor = new Color(0.04f, 0.10f, 0.14f, 1f);
+            c.highlightedColor = new Color(0.10f, 0.35f, 0.42f, 1f);
+            c.pressedColor = c.highlightedColor;
+            c.selectedColor = c.normalColor;
+            item.colors = c;
         }
+        RectTransform contenido = d.template.GetComponentInChildren<ScrollRect>(true) != null
+            ? d.template.GetComponentInChildren<ScrollRect>(true).content : null;
+        if (contenido != null) contenido.sizeDelta = new Vector2(contenido.sizeDelta.x, altoRenglon);
+
+        foreach (TMP_Text t in d.template.GetComponentsInChildren<TMP_Text>(true))
+        {
+            Fuente(t);
+            t.color = Color.white;
+            t.fontStyle = FontStyles.UpperCase;
+            t.characterSpacing = 3f;
+            t.fontSize = 24f;
+            t.enableAutoSizing = false;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+    }
+
+    // ---------- Sprites biselados generados por código (no hay que importar imágenes) ----------
+    private static Sprite spritePrincipal, spriteSecundario;
+    static Sprite SpritePrincipal => spritePrincipal != null ? spritePrincipal
+        : (spritePrincipal = Biselado(new Color(0.22f, 0.83f, 0.93f, 0.95f), new Color(0.75f, 0.97f, 1f, 1f)));
+    static Sprite SpriteSecundario => spriteSecundario != null ? spriteSecundario
+        : (spriteSecundario = Biselado(new Color(0.03f, 0.09f, 0.12f, 0.92f), new Color(0.22f, 0.83f, 0.93f, 0.95f)));
+
+    // Rectángulo de 64x64 con la esquina superior izquierda y la inferior derecha cortadas en diagonal,
+    // relleno de un color y con un borde de 2 px de otro. Se usa como sprite de 9 partes (Sliced).
+    static Sprite Biselado(Color relleno, Color borde)
+    {
+        const int n = 64, corte = 16, grosor = 2;
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int arribaIzq = x + (n - 1 - y);     // distancia "diagonal" a la esquina de arriba a la izquierda
+                int abajoDer = (n - 1 - x) + y;      // y a la de abajo a la derecha
+                Color c;
+                if (arribaIzq < corte || abajoDer < corte) c = Color.clear;
+                else if (Mathf.Min(Mathf.Min(x, n - 1 - x), Mathf.Min(y, n - 1 - y)) < grosor
+                         || arribaIzq < corte + grosor + 1 || abajoDer < corte + grosor + 1) c = borde;
+                else c = relleno;
+                tex.SetPixel(x, y, c);
+            }
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0,
+                             SpriteMeshType.FullRect, new Vector4(22, 22, 22, 22));
     }
 
     // Barra de daño: fondo oscuro y relleno que el HUD pinta según el daño.

@@ -14,7 +14,7 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Unity muestra la estrategia mejorada: aro de color por rol (cian rescatador, ámbar guardián), línea con la ruta de cada agente, bitácora de eventos, pantalla de inicio tipo transmisión con la cámara orbitando la estación y panel de resultados con las estadísticas de la partida; el servidor de prueba manda roles, rutas y los eventos reclamar y cambiar_rol (02/12/2026).
 - Integración de la estrategia mejorada: la ruta de un agente derribado se limpia (ya no se dibuja desde la enfermería), resultados de la comparación de 200 partidas por estrategia en `docs/datos/` y sección de estrategias y resultados en el README (02/12/2026).
 - Texturas del escuadrón y de los Prototipos M (paletas del Space Kit que se perdieron al convertir a FBX, menú Rescate > Aplicar texturas del Space Kit), nube de partículas en las esporas y estallido de partículas en cada eclosión (02/12/2026).
-- HUD rediseñado: tipografía Chakra Petch, barra superior oscura con línea cian, indicadores con etiqueta y valor, barra de daño que cambia de color y botones oscuros con borde cian (02/12/2026).
+- HUD rediseñado: tipografía Chakra Petch, barra superior oscura con línea cian, indicadores con etiqueta y valor, barra de daño que cambia de color y botones biselados (esquinas cortadas, Iniciar relleno de cian) y lista de estrategias sin encimarse (02/12/2026).
 
 ## [0.2.0] - 30/11/2026
 
