@@ -35,7 +35,12 @@ public class CamaraEstacion : MonoBehaviour
     public Vector2 limiteX = new Vector2(-1f, 10f);
     public Vector2 limiteZ = new Vector2(-8f, 1f);
 
+    [Tooltip("Grados por segundo que orbita la cámara mientras se ve la pantalla de inicio.")]
+    public float velocidadIntro = 6f;
+
     private Camera camara;
+    private HUDController hud;
+    private bool estabaEnInicio = false;
     private float giro = 0f;                       // giro horizontal alrededor de la estación
     private Vector3 objetivoInicial;
     private float distanciaInicial, giroInicial;
@@ -43,6 +48,7 @@ public class CamaraEstacion : MonoBehaviour
     void Start()
     {
         camara = GetComponent<Camera>();
+        hud = FindFirstObjectByType<HUDController>();
         camara.orthographic = !usarPerspectiva;
         camara.fieldOfView = campoDeVision;
         objetivoInicial = objetivo;
@@ -56,6 +62,24 @@ public class CamaraEstacion : MonoBehaviour
     void LateUpdate()
     {
         float dt = Time.unscaledDeltaTime;
+
+        // Intro: mientras está la pantalla de inicio la cámara gira sola alrededor de la estación;
+        // al presionar Iniciar regresa a la vista inicial.
+        bool enInicio = hud != null && hud.EnInicio;
+        if (enInicio)
+        {
+            giro += velocidadIntro * dt;
+            estabaEnInicio = true;
+            Colocar();
+            return;
+        }
+        if (estabaEnInicio)
+        {
+            estabaEnInicio = false;
+            objetivo = objetivoInicial;
+            distancia = distanciaInicial;
+            giro = giroInicial;
+        }
 
         // Girar alrededor del objetivo.
         if (Input.GetKey(KeyCode.Q)) giro += velocidadGiro * dt;

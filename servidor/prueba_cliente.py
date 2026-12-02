@@ -25,6 +25,31 @@ def evento(tipo, agente, fila, col, fila2=-1, col2=-1):
                               "fila2": fila2, "col2": col2})
 
 
+def ruta_simple(fila, col, fila_dest, col_dest):
+    """Ruta en L (sin revisar muros: solo es prueba), sin la celda de inicio."""
+    ruta = []
+    while (fila, col) != (fila_dest, col_dest):
+        if fila != fila_dest:
+            fila += 1 if fila_dest > fila else -1
+        else:
+            col += 1 if col_dest > col else -1
+        ruta.append({"fila": fila, "col": col})
+    return ruta
+
+
+def poner_roles_y_rutas():
+    """0.3.0: en "mejorada" cada agente tiene rol, objetivo y ruta; en "aleatoria" van vacíos."""
+    for agente in estado["agentes"]:
+        if estado["estrategia"] != "mejorada":
+            agente.update({"rol": "", "objetivo_fila": -1, "objetivo_col": -1, "ruta": []})
+            continue
+        agente.setdefault("rol", "rescatador" if agente["id"] < 4 else "guardian")
+        if agente.get("objetivo_fila", -1) < 0 or (agente["fila"], agente["col"]) == (agente["objetivo_fila"], agente["objetivo_col"]):
+            agente["objetivo_fila"], agente["objetivo_col"] = random.randint(1, 6), random.randint(1, 8)
+            evento("reclamar", agente["id"], agente["objetivo_fila"], agente["objetivo_col"])
+        agente["ruta"] = ruta_simple(agente["fila"], agente["col"], agente["objetivo_fila"], agente["objetivo_col"])
+
+
 def alien_en(fila, col):
     return next((a for a in estado["aliens"] if a["fila"] == fila and a["col"] == col), None)
 
@@ -36,12 +61,21 @@ def jugar_turno():
     estado["agente_turno"] = agente["id"]
     agente["derribado"] = False
 
-    # el agente camina de 1 a 3 celdas (sin revisar muros: solo es prueba), una por evento
+    # el agente camina de 1 a 3 celdas (sin revisar muros: solo es prueba), una por evento.
+    # En "mejorada" sigue su ruta hacia su objetivo.
+    poner_roles_y_rutas()
     for _ in range(random.randint(1, 3)):
-        df, dc = random.choice([(-1, 0), (1, 0), (0, -1), (0, 1)])
-        agente["fila"] = min(7, max(0, agente["fila"] + df))
-        agente["col"] = min(9, max(0, agente["col"] + dc))
+        if agente.get("ruta"):
+            paso = agente["ruta"].pop(0)
+            agente["fila"], agente["col"] = paso["fila"], paso["col"]
+        else:
+            df, dc = random.choice([(-1, 0), (1, 0), (0, -1), (0, 1)])
+            agente["fila"] = min(7, max(0, agente["fila"] + df))
+            agente["col"] = min(9, max(0, agente["col"] + dc))
         evento("mover", agente["id"], agente["fila"], agente["col"])
+    if estado["estrategia"] == "mejorada" and turno == 7:
+        estado["agentes"][4]["rol"] = "rescatador"
+        evento("cambiar_rol", 4, estado["agentes"][4]["fila"], estado["agentes"][4]["col"])
 
     # a veces abre o cierra una compuerta, o quita un alien
     if random.random() < 0.4:
@@ -92,6 +126,7 @@ def jugar_turno():
         estado["danio"] += 1
 
     evento("terminar_turno", agente["id"], agente["fila"], agente["col"])
+    poner_roles_y_rutas()
     estado["turno"] += 1
 
     # a los 30 turnos termina con un final al azar, para probar los tres mensajes
@@ -121,6 +156,8 @@ class Server(BaseHTTPRequestHandler):
         if peticion["accion"] == "iniciar":
             estado = copy.deepcopy(ESTADO_INICIAL)
             estado["estrategia"] = peticion.get("estrategia", "aleatoria")
+            estado["eventos"] = []
+            poner_roles_y_rutas()
         else:
             jugar_turno()
 

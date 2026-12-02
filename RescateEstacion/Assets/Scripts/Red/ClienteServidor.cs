@@ -112,16 +112,16 @@ public class ClienteServidor : MonoBehaviour
 
     static string TextoFinal(EstadoJuego e)
     {
+        string titulo;
         switch (e.estado_partida)
         {
-            case "victoria":
-                return $"¡MISIÓN CUMPLIDA!\n{e.rescatados} pilotos rescatados en {e.turno} turnos";
-            case "derrota_perdidos":
-                return $"MISIÓN FALLIDA\nSe perdieron {e.perdidos} pilotos";
-            case "derrota_casco":
-                return $"DESPRESURIZACIÓN\nEl casco llegó a {e.danio} de daño";
-            default:
-                return e.estado_partida;
+            case "victoria": titulo = "¡MISIÓN CUMPLIDA!"; break;
+            case "derrota_perdidos": titulo = "MISIÓN FALLIDA: se perdieron 4 pilotos"; break;
+            case "derrota_casco": titulo = "DESPRESURIZACIÓN: el casco llegó a 24"; break;
+            default: titulo = e.estado_partida; break;
         }
+        string estrategia = e.estrategia == "mejorada" ? "Mejorada" : "Aleatoria";
+        return $"{titulo}\n<size=50%><color=#FFFFFF>Estrategia {estrategia} · {e.turno} turnos\n" +
+               $"Rescatados {e.rescatados}/7 · Perdidos {e.perdidos}/4 · Daño al casco {e.danio}/24</color></size>";
     }
 }

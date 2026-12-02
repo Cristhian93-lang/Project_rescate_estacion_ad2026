@@ -9,6 +9,7 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Formato JSON y interfaz del modelo para la versión 0.3.0: rol, objetivo y ruta de cada agente, eventos de rol y reclamo, ruta con Dijkstra y riesgo, tareas reclamadas y comparación con batch_run (01/12/2026).
+- Unity muestra la estrategia mejorada: aro de color por rol (cian rescatador, ámbar guardián), línea con la ruta de cada agente, bitácora de eventos, pantalla de inicio tipo transmisión con la cámara orbitando la estación y panel de resultados con las estadísticas de la partida; el servidor de prueba manda roles, rutas y los eventos reclamar y cambiar_rol (02/12/2026).
 
 ## [0.2.0] - 30/11/2026
 

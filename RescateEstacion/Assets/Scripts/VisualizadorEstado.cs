@@ -38,6 +38,14 @@ public class VisualizadorEstado : MonoBehaviour
     private readonly Dictionary<string, string> estadoCompuerta = new Dictionary<string, string>();
     private readonly Dictionary<string, int> danioMuro = new Dictionary<string, int>();
 
+    // 0.3.0: rol (aro de color) y ruta (línea) de cada agente.
+    private readonly Dictionary<int, GameObject> aros = new Dictionary<int, GameObject>();
+    private readonly Dictionary<int, string> roles = new Dictionary<int, string>();
+    private readonly Dictionary<int, LineRenderer> lineasRuta = new Dictionary<int, LineRenderer>();
+    private static readonly Color ColorRescatador = new Color(0.22f, 0.83f, 0.93f);   // cian
+    private static readonly Color ColorGuardian = new Color(0.94f, 0.64f, 0.35f);     // ámbar
+    private Material materialLinea;
+
     private Transform raizEscuadron, raizAliens, raizSenales;
     private bool primeraVez = true;
 
@@ -78,6 +86,8 @@ public class VisualizadorEstado : MonoBehaviour
     IEnumerator ReproducirEvento(EventoDatos e, EstadoJuego estado)
     {
         Debug.Log($"[Turno {estado.turno}] {e.tipo} agente {e.agente} en ({e.fila}, {e.col})");
+        string linea = TextoBitacora(e, estado);
+        if (linea != null) hud.AgregarBitacora(linea);
 
         switch (e.tipo)
         {
@@ -196,6 +206,17 @@ public class VisualizadorEstado : MonoBehaviour
             direccion.y = 0f;
             if (direccion.sqrMagnitude > 0.0001f) t.rotation = Quaternion.LookRotation(direccion);
         }
+        SeguirAgentes();
+    }
+
+    // El aro va debajo del agente.
+    void SeguirAgentes()
+    {
+        foreach (KeyValuePair<int, GameObject> par in agentes)
+        {
+            Vector3 pies = par.Value.transform.position;
+            if (aros.ContainsKey(par.Key)) aros[par.Key].transform.position = pies + Vector3.up * 0.02f;
+        }
     }
 
     // ============================================================ sincronizar con el estado completo
@@ -210,6 +231,8 @@ public class VisualizadorEstado : MonoBehaviour
         {
             destinos[a.id] = PosicionAgente(a.id, a.fila, a.col);
             PonerEscolta(a.id, a.escoltando);
+            PonerRol(a.id, a.rol);
+            PonerRuta(a);
         }
 
         // Aliens: los que vienen se ponen; los que no vienen se quitan.
@@ -281,6 +304,86 @@ public class VisualizadorEstado : MonoBehaviour
         float angulo = id * 60f * Mathf.Deg2Rad;
         Vector3 desfase = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * 0.22f * estacion.tamCelda;
         return estacion.Celda(fila, col) + desfase;
+    }
+
+    // ============================================================ roles, rutas y bitácora (0.3.0)
+    // Aro plano de color debajo del agente: cian rescatador, ámbar guardián; sin aro en la aleatoria.
+    void PonerRol(int id, string rol)
+    {
+        if (rol == null) rol = "";
+        string actual = roles.ContainsKey(id) ? roles[id] : "";
+        if (actual == rol) return;
+        roles[id] = rol;
+
+        if (aros.ContainsKey(id)) { Destroy(aros[id]); aros.Remove(id); }
+        if (rol == "") return;
+
+        GameObject aro = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Destroy(aro.GetComponent<Collider>());
+        aro.name = $"Aro_{id}_{rol}";
+        aro.transform.SetParent(raizEscuadron);
+        aro.transform.localScale = new Vector3(0.55f, 0.01f, 0.55f) * estacion.tamCelda;
+        aro.GetComponent<Renderer>().material.color = rol == "guardian" ? ColorGuardian : ColorRescatador;
+        aros[id] = aro;
+        SeguirAgentes();
+    }
+
+    // Línea desde el agente por las celdas de su ruta hasta su objetivo.
+    void PonerRuta(AgenteDatos a)
+    {
+        if (!lineasRuta.ContainsKey(a.id))
+        {
+            LineRenderer nueva = new GameObject($"Ruta_{a.id}").AddComponent<LineRenderer>();
+            nueva.transform.SetParent(raizEscuadron);
+            if (materialLinea == null)
+            {
+                Shader shader = Shader.Find("Sprites/Default");
+                if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+                materialLinea = new Material(shader);
+            }
+            nueva.material = materialLinea;
+            nueva.useWorldSpace = true;
+            nueva.startWidth = nueva.endWidth = 0.06f * estacion.tamCelda;
+            lineasRuta[a.id] = nueva;
+        }
+
+        LineRenderer linea = lineasRuta[a.id];
+        if (a.ruta == null || a.ruta.Length == 0)
+        {
+            linea.positionCount = 0;
+            return;
+        }
+        Color color = a.rol == "guardian" ? ColorGuardian : ColorRescatador;
+        linea.startColor = color;
+        linea.endColor = new Color(color.r, color.g, color.b, 0.25f);
+        linea.positionCount = a.ruta.Length + 1;
+        // Empieza en el centro de la celda del agente (no en sus pies, que están recorridos
+        // un poco para que no se encimen): así la línea solo va en horizontal o vertical.
+        linea.SetPosition(0, estacion.Celda(a.fila, a.col) + Vector3.up * 0.06f);
+        for (int i = 0; i < a.ruta.Length; i++)
+            linea.SetPosition(i + 1, estacion.Celda(a.ruta[i].fila, a.ruta[i].col) + Vector3.up * 0.06f);
+    }
+
+    // Lo importante del turno en palabras, para la bitácora del HUD. null = no se anota.
+    static string TextoBitacora(EventoDatos e, EstadoJuego estado)
+    {
+        string quien = $"Escuadrón {e.agente}";
+        switch (e.tipo)
+        {
+            case "rescatar": return $"<color=#38D3EC>{quien} rescató a un piloto</color>";
+            case "escoltar": return $"{quien} escolta a un piloto";
+            case "revelar": return $"{quien} revisó una señal en ({e.fila}, {e.col})";
+            case "derribado": return $"<color=#FF6B6B>{quien} fue derribado: va a la enfermería</color>";
+            case "piloto_perdido": return $"<color=#FF6B6B>Se perdió un piloto en ({e.fila}, {e.col})</color>";
+            case "eclosion": return $"<color=#F0A35A>¡Eclosión en ({e.fila}, {e.col})!</color>";
+            case "nueva_senal": return $"Nueva señal de energía en ({e.fila}, {e.col})";
+            case "reclamar": return $"{quien} toma la tarea en ({e.fila}, {e.col})";
+            case "cambiar_rol":
+                foreach (AgenteDatos a in estado.agentes)
+                    if (a.id == e.agente) return $"{quien} ahora es {(a.rol == "guardian" ? "guardián" : "rescatador")}";
+                return null;
+            default: return null;
+        }
     }
 
     // ============================================================ aliens y señales
