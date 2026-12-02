@@ -46,6 +46,7 @@ public class VisualizadorEstado : MonoBehaviour
     private static readonly Color ColorGuardian = new Color(0.94f, 0.64f, 0.35f);     // ámbar
     private Material materialLinea;
     private Material materialParticula;   // círculo suave para esporas y eclosiones
+    private readonly Dictionary<int, Animator> animadores = new Dictionary<int, Animator>();
 
     private Transform raizEscuadron, raizAliens, raizSenales;
     private bool primeraVez = true;
@@ -148,8 +149,11 @@ public class VisualizadorEstado : MonoBehaviour
                 break;
 
             case "revelar":
-                // Si era piloto, se queda (o lo escoltan en el siguiente evento); si era traje vacío, se quita.
-                PonerSenal(e.fila, e.col, EsPiloto(estado, e.fila, e.col) ? "piloto" : "");
+                // Si era piloto, se queda (o lo escoltan en el siguiente evento); si era traje vacío,
+                // se ve un momento apagado (gris) y se desvanece.
+                bool esPiloto = EsPiloto(estado, e.fila, e.col);
+                PonerSenal(e.fila, e.col, esPiloto ? "piloto" : "");
+                if (!esPiloto) StartCoroutine(TrajeVacio(e.fila, e.col));
                 break;
 
             case "escoltar":
@@ -201,7 +205,9 @@ public class VisualizadorEstado : MonoBehaviour
         {
             Transform t = par.Value.transform;
             Vector3 direccion = destinos[par.Key] - t.position;
-            if (direccion.sqrMagnitude < 0.0001f) continue;
+            bool camina = direccion.sqrMagnitude >= 0.0001f;
+            Caminar(par.Key, camina);
+            if (!camina) continue;
 
             float paso = velocidadMovimiento * Velocidad * estacion.tamCelda * Time.deltaTime;
             t.position = Vector3.MoveTowards(t.position, destinos[par.Key], paso);
@@ -209,6 +215,23 @@ public class VisualizadorEstado : MonoBehaviour
             if (direccion.sqrMagnitude > 0.0001f) t.rotation = Quaternion.LookRotation(direccion);
         }
         SeguirAgentes();
+    }
+
+    // Cambia entre la animación de estar parado y la de caminar (parámetro "caminando" del Animator;
+    // se agrega con el menú Rescate > Animación de caminar del escuadrón).
+    void Caminar(int id, bool camina)
+    {
+        if (!animadores.ContainsKey(id))
+        {
+            Animator a = agentes[id].GetComponentInChildren<Animator>();
+            bool tiene = false;
+            if (a != null)
+                foreach (AnimatorControllerParameter p in a.parameters)
+                    if (p.name == "caminando") tiene = true;
+            animadores[id] = tiene ? a : null;
+        }
+        Animator anim = animadores[id];
+        if (anim != null) anim.SetBool("caminando", camina);
     }
 
     // El aro va debajo del agente.
@@ -367,14 +390,17 @@ public class VisualizadorEstado : MonoBehaviour
     }
 
     // Lo importante del turno en palabras, para la bitácora del HUD. null = no se anota.
-    static string TextoBitacora(EventoDatos e, EstadoJuego estado)
+    string TextoBitacora(EventoDatos e, EstadoJuego estado)
     {
         string quien = $"Escuadrón {e.agente}";
         switch (e.tipo)
         {
             case "rescatar": return $"<color=#38D3EC>{quien} rescató a un piloto</color>";
             case "escoltar": return $"{quien} escolta a un piloto";
-            case "revelar": return $"{quien} revisó una señal en ({e.fila}, {e.col})";
+            case "revelar":
+                return EsPiloto(estado, e.fila, e.col)
+                    ? $"<color=#38D3EC>{quien} encontró a un piloto en ({e.fila}, {e.col})</color>"
+                    : $"{quien} revisó la señal: era un traje vacío";
             case "derribado": return $"<color=#FF6B6B>{quien} fue derribado: va a la enfermería</color>";
             case "piloto_perdido": return $"<color=#FF6B6B>Se perdió un piloto en ({e.fila}, {e.col})</color>";
             case "eclosion": return $"<color=#F0A35A>¡Eclosión en ({e.fila}, {e.col})!</color>";
@@ -434,7 +460,7 @@ public class VisualizadorEstado : MonoBehaviour
     }
 
     // ¿En esta celda hay un piloto? Se revisa el estado final y si alguien lo escolta en este turno.
-    bool EsPiloto(EstadoJuego estado, int fila, int col)
+    static bool EsPiloto(EstadoJuego estado, int fila, int col)
     {
         foreach (SenalDatos s in estado.senales)
             if (s.fila == fila && s.col == col && s.tipo == "piloto") return true;
@@ -606,6 +632,25 @@ public class VisualizadorEstado : MonoBehaviour
             }
         tex.Apply();
         return tex;
+    }
+
+    // Traje vacío (falsa alarma): un Prototipo gris que se encoge y desaparece.
+    IEnumerator TrajeVacio(int fila, int col)
+    {
+        GameObject traje = Crear(ConstructorEstacion.Elegir(estacion.prefabsPrototipo), estacion.Celda(fila, col),
+                                 raizSenales, Color.gray);
+        traje.name = $"TrajeVacio_{fila}_{col}";
+        foreach (Renderer r in traje.GetComponentsInChildren<Renderer>())
+            r.material.color = new Color(0.35f, 0.38f, 0.42f);
+        Vector3 escala = traje.transform.localScale;
+        float t = 0f, duracion = 1.2f;
+        while (t < duracion && traje != null)
+        {
+            t += Time.deltaTime * Velocidad;
+            traje.transform.localScale = escala * (1f - Mathf.Clamp01((t - 0.6f) / 0.6f));
+            yield return null;
+        }
+        if (traje != null) Destroy(traje);
     }
 
     // Lo nuevo aparece creciendo desde cero.

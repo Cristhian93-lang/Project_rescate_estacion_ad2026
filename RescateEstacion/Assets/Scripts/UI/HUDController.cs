@@ -217,9 +217,10 @@ public class HUDController : MonoBehaviour
     {
         if (textoBitacora == null)
         {
-            textoBitacora = CrearPanel("Bitacora", new Vector2(0f, 1f), new Vector2(20f, -130f),
-                                       new Vector2(560f, 290f), 0.7f, out _, new Vector2(0f, 1f));
-            textoBitacora.fontSize = 22;
+            // Angosta y pegada a la orilla para no tapar la estación.
+            textoBitacora = CrearPanel("Bitacora", new Vector2(0f, 1f), new Vector2(12f, -125f),
+                                       new Vector2(430f, 250f), 0.55f, out _, new Vector2(0f, 1f));
+            textoBitacora.fontSize = 18;
             EstiloHUD.Fuente(textoBitacora, true);
             textoBitacora.alignment = TextAlignmentOptions.TopLeft;
             textoBitacora.color = Color.white;

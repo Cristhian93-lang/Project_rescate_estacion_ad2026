@@ -15,6 +15,7 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Integración de la estrategia mejorada: la ruta de un agente derribado se limpia (ya no se dibuja desde la enfermería), resultados de la comparación de 200 partidas por estrategia en `docs/datos/` y sección de estrategias y resultados en el README (02/12/2026).
 - Texturas del escuadrón y de los Prototipos M (paletas del Space Kit que se perdieron al convertir a FBX, menú Rescate > Aplicar texturas del Space Kit), nube de partículas en las esporas y estallido de partículas en cada eclosión (02/12/2026).
 - HUD rediseñado: tipografía Chakra Petch, barra superior oscura con línea cian, indicadores con etiqueta y valor, barra de daño que cambia de color y botones biselados (esquinas cortadas, Iniciar relleno de cian) y lista de estrategias sin encimarse (02/12/2026).
+- El escuadrón camina con su animación (menú Rescate > Animación de caminar del escuadrón), se apaga la esfera blanca que se coló en los modelos al convertirlos a FBX, el traje vacío se ve un momento y se desvanece al revelar una falsa alarma, la bitácora dice si se encontró un piloto o un traje vacío y ocupa menos espacio (02/12/2026).
 
 ## [0.2.0] - 30/11/2026
 

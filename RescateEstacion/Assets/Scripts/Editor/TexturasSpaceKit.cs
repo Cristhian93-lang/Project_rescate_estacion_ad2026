@@ -5,7 +5,8 @@ using UnityEngine;
 /// El escuadrón (Astronaut) y los Prototipos M (Mech) del Ultimate Space Kit se veían blancos:
 /// al convertirlos de .glb a FBX se perdió su textura (una paleta de colores llamada Atlas).
 /// Este menú crea un material URP con la textura correcta y lo pone en los prefabs.
-/// Menú: Rescate > Aplicar texturas del Space Kit. Solo hace falta correrlo una vez.
+/// También quita la esfera ("Icosphere") que se coló al convertir los modelos.
+/// Menú: Rescate > Aplicar texturas del Space Kit. Se puede correr las veces que sea.
 /// </summary>
 public static class TexturasSpaceKit
 {
@@ -61,6 +62,12 @@ public static class TexturasSpaceKit
     {
         GameObject raiz = PrefabUtility.LoadPrefabContents(rutaPrefab);
         if (raiz == null) return 0;
+
+        // Al convertir de .glb a FBX con Blender se coló una esfera ("Icosphere") que no es del modelo:
+        // se veía como una bola blanca en los pies. Se apaga en el prefab (no se puede borrar porque
+        // es parte del modelo importado, pero apagada no se dibuja).
+        foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+            if (t.name == "Icosphere") t.gameObject.SetActive(false);
         foreach (Renderer r in raiz.GetComponentsInChildren<Renderer>(true))
         {
             Material[] mats = r.sharedMaterials;
