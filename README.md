@@ -159,3 +159,5 @@ Todos los modelos son de [Quaternius](https://quaternius.com/) y se usan bajo li
 | [Sci-Fi Essentials Kit](https://quaternius.com/packs/scifiessentialskit.html) | Objetos de decoración (pendiente) |
 
 Tipografía del HUD: [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) de Google Fonts, licencia SIL Open Font License (`Assets/Resources/Fuentes/OFL.txt`).
+
+Música de fondo: "Ambient Music" de mfcc en [Pixabay](https://pixabay.com/music/) (pieza 632952), bajo la [licencia de contenido de Pixabay](https://pixabay.com/service/license-summary/) (`Assets/Resources/Musica/`). Los efectos de sonido se generan por código en `SonidosEstacion.cs`.

@@ -6,9 +6,8 @@ using UnityEngine;
 /// Cada sonido es un arreglo de muestras (44100 por segundo) que se llena con ondas
 /// (seno, ruido) y una envolvente de volumen, y se convierte en AudioClip con
 /// AudioClip.Create de Unity. Así se controla el tono y la duración de cada efecto.
-///   - Música: pieza espacial de 20 s en bucle, compuesta por código (MusicaEspacial):
-///     acordes en menor (La m, Fa, Do, Sol / Re m, Fa, La m, Mi) con pad, bajo,
-///     arpegio con eco, metales y percusión. Se calcula en otro hilo para no trabar el juego.
+///   - Música de fondo: un archivo de audio en Assets/Resources/Musica (el primero que haya),
+///     en bucle. Si no hay ninguno, no suena música; los efectos siguen igual.
 ///   - Efectos: eclosión, espora, criatura, compuerta, rescate, derribado, piloto perdido,
 ///     revelar y botón.
 /// Tecla M: silenciar o activar el sonido.
@@ -45,28 +44,16 @@ public class SonidosEstacion : MonoBehaviour
         clips["revelar"] = Crear("revelar", 0.3f, t => Tono(t, 0.3f, 660f, 990f, 0.4f));
         clips["boton"] = Crear("boton", 0.08f, t => Tono(t, 0.08f, 1200f, 1200f, 0.3f));
 
-        // La música tarda ~1 s en calcularse: se hace en otro hilo y suena cuando está lista.
-        tareaMusica = System.Threading.Tasks.Task.Run(() => MusicaEspacial.Componer(FRECUENCIA));
+        AudioClip[] musica = Resources.LoadAll<AudioClip>("Musica");
+        if (musica.Length > 0)
+        {
+            fuenteAmbiente.clip = musica[0];
+            fuenteAmbiente.Play();
+        }
     }
-
-    private System.Threading.Tasks.Task<float[]> tareaMusica;
 
     void Update()
     {
-        if (tareaMusica != null && tareaMusica.IsCompleted)
-        {
-            if (tareaMusica.Status == System.Threading.Tasks.TaskStatus.RanToCompletion)
-            {
-                float[] m = tareaMusica.Result;
-                AudioClip clip = AudioClip.Create("musica", m.Length, 1, FRECUENCIA, false);
-                clip.SetData(m, 0);
-                fuenteAmbiente.clip = clip;
-                fuenteAmbiente.volume = volumenAmbiente;
-                fuenteAmbiente.Play();
-            }
-            else Debug.LogWarning("[Sonidos] No se pudo componer la música: " + tareaMusica.Exception);
-            tareaMusica = null;
-        }
         if (Input.GetKeyDown(KeyCode.M)) AudioListener.volume = AudioListener.volume > 0f ? 0f : 1f;
     }
 
