@@ -19,6 +19,7 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Los personajes se colocan con los pies en el piso (ya no flotan sin la esfera) y los controles del HUD pasan a una columna a la derecha para no tapar el hangar (02/12/2026).
 - Enfermerías visibles en las 4 esquinas del hangar (cruz verde en el piso, plataforma con módulo médico y luz verde), los agentes caminan por el centro de las celdas para cruzar las puertas sin atravesar el marco, el piloto escoltado va detrás del agente, la bitácora ya no repite la misma tarea y los destellos son suaves y como máximo 3 por segundo para no causar molestias a personas fotosensibles (02/12/2026).
 - Ambientación alrededor de la estación: casco con borde de luz, paneles solares, antenas, equipo acomodado (computadoras, tubos y cápsulas), estrellas, nebulosa y un planeta; música de fondo desde Assets/Resources/Musica y efectos de sonido sintetizados por código (eclosión, compuertas, rescate, derribado, etc.), sin archivos de audio; tecla M para silenciar (02/12/2026).
+- Análisis de sensibilidad de la estrategia mejorada en `servidor/sensibilidad.py` (un parámetro a la vez, 200 partidas por valor) con resultados en `docs/datos/sensibilidad.csv` y `.png`, y sección 5.5 de `docs/diseno_agentes.md`: por qué se eligieron los valores de utilidad y por qué salen los resultados de la comparación (02/12/2026).
 
 ## [0.2.0] - 30/11/2026
 
