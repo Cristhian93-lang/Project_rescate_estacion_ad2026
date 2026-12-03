@@ -7,6 +7,15 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 02/12/2026
+
+### Added
+- Video de la simulación en el README (02/12/2026).
+- Paquete Unity Recorder para grabar el video desde el editor (02/12/2026).
+
+### Changed
+- Declaración del uso de inteligencia artificial del equipo en el README y se quita de los créditos un pack de assets que no se usó (02/12/2026).
+
 ## [0.3.0] - 02/12/2026
 
 ### Added
