@@ -157,3 +157,7 @@ Todos los modelos son de [Quaternius](https://quaternius.com/) y se usan bajo li
 | [Ultimate Monsters](https://sketchfab.com/3d-models/ultimate-monsters-pack-fd72e114d119488da71fe3a16f216c4f) | Criaturas Fish, Glub Evolved y Squidle; espora GreenSpikyBlob |
 | [Ultimate Space Kit](https://opengameart.org/content/ultimate-space-kit-by-quaternius) | Escuadrón (Astronaut) y Prototipos M (Mech). Convertidos de .glb a FBX con Blender |
 | [Sci-Fi Essentials Kit](https://quaternius.com/packs/scifiessentialskit.html) | Objetos de decoración (pendiente) |
+
+Tipografía del HUD: [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) de Google Fonts, licencia SIL Open Font License (`Assets/Resources/Fuentes/OFL.txt`).
+
+Música de fondo: "Ambient Music" de mfcc en [Pixabay](https://pixabay.com/music/) (pieza 632952), bajo la [licencia de contenido de Pixabay](https://pixabay.com/service/license-summary/) (`Assets/Resources/Musica/`). Los efectos de sonido se generan por código en `SonidosEstacion.cs`.
