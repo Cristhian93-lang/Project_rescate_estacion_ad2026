@@ -44,6 +44,7 @@ pierde su proyecto; si se rescatan 7, la misión es un éxito.
    Queda escuchando en `http://localhost:8585`. Se detiene con `Ctrl + C`.
    - `python3 main_prueba.py --partidas 100` juega partidas sin Unity y muestra el resumen.
    - `python3 comparacion.py --partidas 200` compara las dos estrategias con `batch_run` (necesita `pandas` y `matplotlib`) y guarda las tablas y gráficas en `docs/datos/`.
+   - `python3 sensibilidad.py` prueba otros valores de la estrategia mejorada (200 partidas por valor) y guarda `sensibilidad.csv` y `sensibilidad.png` en `docs/datos/`.
    - `python3 prueba_cliente.py` es un servidor de prueba sin reglas, solo para revisar la visualización.
 2. **Unity:** abrir `RescateEstacion/` con la misma versión de Unity del equipo, abrir la escena `Assets/Scenes/Estacion` y darle **Play**.
 3. En el HUD elegir la estrategia y presionar **Iniciar**. **Pausar** detiene los turnos y **x1 / x2 / x4** cambia la velocidad.
@@ -68,6 +69,10 @@ Comparación con `batch_run`, 200 partidas por estrategia (`servidor/comparacion
 ![Comparación de estrategias](docs/datos/resumen.png)
 
 La aleatoria casi siempre pierde por despresurización en unos 24 turnos; la mejorada controla el daño, dura más del doble y gana casi la mitad de las partidas. Tablas completas en `docs/datos/resumen.csv` y `docs/datos/comparacion.csv`.
+
+**¿Por qué esos valores y no otros?** Con `servidor/sensibilidad.py` cambiamos un parámetro a la vez (valor de los aliens frente a los rescates, preferencia por el rol, número de rescatadores y λ) y jugamos 200 partidas por valor. Los valores elegidos dan el mayor porcentaje de victorias (o empatan con el mejor); el que más influye es el equilibrio entre contener aliens y rescatar. Detalle y explicación de los resultados en `docs/diseno_agentes.md` (sección 5.5).
+
+![Sensibilidad](docs/datos/sensibilidad.png)
 
 ## Equivalencias con el juego original
 | Flash Point | Estación |
