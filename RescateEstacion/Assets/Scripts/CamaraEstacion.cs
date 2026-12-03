@@ -48,7 +48,7 @@ public class CamaraEstacion : MonoBehaviour
     void Start()
     {
         camara = GetComponent<Camera>();
-        hud = FindFirstObjectByType<HUDController>();
+        hud = FindAnyObjectByType<HUDController>();
         camara.orthographic = !usarPerspectiva;
         camara.fieldOfView = campoDeVision;
         objetivoInicial = objetivo;

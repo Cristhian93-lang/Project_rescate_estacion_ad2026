@@ -63,6 +63,7 @@ public class VisualizadorEstado : MonoBehaviour
     {
         gameObject.AddComponent<AmbienteEstacion>().Construir(estacion, prefabsDecoracion);
         CrearEnfermerias();
+        StartCoroutine(AjustarAliensIniciales());
         if (FindAnyObjectByType<SonidosEstacion>() == null) gameObject.AddComponent<SonidosEstacion>();
     }
 
@@ -425,6 +426,29 @@ public class VisualizadorEstado : MonoBehaviour
         }
     }
 
+    // Los aliens que pone ConstructorEstacion (los de final.txt, en la pantalla de inicio) también
+    // se achican; se espera un cuadro para que ConstructorEstacion ya los haya creado.
+    IEnumerator AjustarAliensIniciales()
+    {
+        yield return null;
+        Transform raiz = estacion.transform.Find("Aliens");
+        if (raiz == null) yield break;
+        foreach (Transform alien in raiz) CaberEnCelda(alien.gameObject, 0.7f);
+    }
+
+    // Si el modelo es más ancho que "fraccion" de la celda (visto desde arriba), lo achica.
+    // Algunas criaturas miden más de una casilla y, giradas al azar, se salían por los muros.
+    void CaberEnCelda(GameObject go, float fraccion)
+    {
+        Renderer[] rs = go.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) return;
+        Bounds b = rs[0].bounds;
+        foreach (Renderer r in rs) b.Encapsulate(r.bounds);
+        float ancho = Mathf.Max(b.size.x, b.size.z);
+        float maximo = fraccion * estacion.tamCelda;
+        if (ancho > maximo) go.transform.localScale *= maximo / ancho;
+    }
+
     // Escala el modelo para que su lado más grande mida "medida" (los assets traen tamaños distintos).
     static void AjustarTamano(GameObject go, float medida)
     {
@@ -552,6 +576,11 @@ public class VisualizadorEstado : MonoBehaviour
         string quien = $"Escuadrón {e.agente}";
         if (e.tipo == "reclamar")
         {
+            // En un mismo turno el agente puede cambiar de tarea varias veces mientras gasta sus PA;
+            // en la bitácora solo se anota la última.
+            int i = System.Array.IndexOf(estado.eventos, e);
+            for (int k = i + 1; i >= 0 && k < estado.eventos.Length; k++)
+                if (estado.eventos[k].tipo == "reclamar" && estado.eventos[k].agente == e.agente) return null;
             Vector2Int celda = new Vector2Int(e.fila, e.col);
             if (ultimoReclamo.TryGetValue(e.agente, out Vector2Int antes) && antes == celda) return null;
             ultimoReclamo[e.agente] = celda;
@@ -595,6 +624,7 @@ public class VisualizadorEstado : MonoBehaviour
         GameObject nuevo = Crear(prefab, estacion.Celda(fila, col), raizAliens,
                                  esCriatura ? new Color(0.48f, 0.25f, 0.72f) : new Color(0.45f, 0.8f, 0.3f), true);
         nuevo.name = $"{(esCriatura ? "Criatura" : "Espora")}_{fila}_{col}";
+        CaberEnCelda(nuevo, 0.7f);                              // que no atraviese los muros de la celda
         if (!esCriatura) NubeDeEsporas(nuevo.transform);       // el "humo" del juego original
         StartCoroutine(Aparecer(nuevo.transform));
         aliens[clave] = nuevo;
