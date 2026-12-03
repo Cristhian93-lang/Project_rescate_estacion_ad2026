@@ -117,8 +117,8 @@ public class ClienteServidor : MonoBehaviour
         switch (e.estado_partida)
         {
             case "victoria": titulo = "¡MISIÓN CUMPLIDA!"; break;
-            case "derrota_perdidos": titulo = "MISIÓN FALLIDA: se perdieron 4 pilotos"; break;
-            case "derrota_casco": titulo = "DESPRESURIZACIÓN: el casco llegó a 24"; break;
+            case "derrota_perdidos": titulo = "MISIÓN FALLIDA: 4 PILOTOS PERDIDOS"; break;
+            case "derrota_casco": titulo = "DESPRESURIZACIÓN DEL CASCO"; break;
             default: titulo = e.estado_partida; break;
         }
         string estrategia = e.estrategia == "mejorada" ? "Mejorada" : "Aleatoria";
