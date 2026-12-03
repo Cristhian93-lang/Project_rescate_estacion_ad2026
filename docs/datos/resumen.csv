@@ -1,0 +1,3 @@
+estrategia,partidas,Victoria_prom,Victoria_desv,Victoria_ic95_inf,Victoria_ic95_sup,Rescatados_prom,Rescatados_desv,Rescatados_ic95_inf,Rescatados_ic95_sup,Perdidos_prom,Perdidos_desv,Perdidos_ic95_inf,Perdidos_ic95_sup,Danio_prom,Danio_desv,Danio_ic95_inf,Danio_ic95_sup,Turnos_prom,Turnos_desv,Turnos_ic95_inf,Turnos_ic95_sup,pct_victoria,pct_derrota_perdidos,pct_derrota_casco
+aleatoria,200,0.0,0.0,0.0,1.885,0.0,0.0,0.0,0.0,0.995,1.082,0.845,1.145,23.87,0.958,23.737,24.003,24.21,3.882,23.672,24.748,0.0,3.5,96.5
+mejorada,200,43.5,49.7,36.816,50.429,5.035,2.225,4.727,5.343,2.42,1.188,2.255,2.585,17.93,6.137,17.079,18.781,60.09,15.682,57.917,62.263,43.5,22.5,34.0

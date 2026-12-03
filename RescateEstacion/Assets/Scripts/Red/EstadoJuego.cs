@@ -31,6 +31,18 @@ public class AgenteDatos
     public int pa;
     public bool escoltando;
     public bool derribado;
+    // 0.3.0: estrategia mejorada. En la aleatoria llegan vacíos ("", -1, []).
+    public string rol;              // "rescatador", "guardian" o ""
+    public int objetivo_fila;
+    public int objetivo_col;
+    public CeldaDatos[] ruta;       // celdas que le faltan, sin la actual
+}
+
+[Serializable]
+public class CeldaDatos
+{
+    public int fila;
+    public int col;
 }
 
 [Serializable]

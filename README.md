@@ -38,17 +38,41 @@ pierde su proyecto; si se rescatan 7, la misión es un éxito.
 1. **Servidor (Python 3 con Mesa 3.5):**
    ```
    cd servidor
-   pip install mesa
+   pip install mesa pandas matplotlib
    python3 server.py
    ```
    Queda escuchando en `http://localhost:8585`. Se detiene con `Ctrl + C`.
    - `python3 main_prueba.py --partidas 100` juega partidas sin Unity y muestra el resumen.
+   - `python3 comparacion.py --partidas 200` compara las dos estrategias con `batch_run` (necesita `pandas` y `matplotlib`) y guarda las tablas y gráficas en `docs/datos/`.
+   - `python3 sensibilidad.py` prueba otros valores de la estrategia mejorada (200 partidas por valor) y guarda `sensibilidad.csv` y `sensibilidad.png` en `docs/datos/`.
    - `python3 prueba_cliente.py` es un servidor de prueba sin reglas, solo para revisar la visualización.
 2. **Unity:** abrir `RescateEstacion/` con la misma versión de Unity del equipo, abrir la escena `Assets/Scenes/Estacion` y darle **Play**.
 3. En el HUD elegir la estrategia y presionar **Iniciar**. **Pausar** detiene los turnos y **x1 / x2 / x4** cambia la velocidad.
 4. Cámara: **WASD** o flechas (o clic derecho y arrastrar) para mover, **rueda** o **+ / −** para acercar, **Q / E** para girar alrededor de la estación y **R** para regresar a la vista inicial.
 
 La comunicación entre el servidor y Unity está descrita en `docs/formato_json.md` y la interfaz entre el modelo y los agentes en `docs/interfaz_modelo.md`.
+
+## Estrategias y resultados
+- **Aleatoria** (`servidor/agentes.py`): agente reactivo simple; en cada acción escoge al azar una acción válida que pueda pagar.
+- **Mejorada** (`servidor/agentes_mejorados.py`): agente basado en utilidad. Elige su tarea con **utilidad = valor × urgencia / costo en PA**, la **reclama** para que dos agentes no vayan a lo mismo (red de contratos / memoria compartida), llega con la **ruta de menor costo** (Dijkstra con costo en PA más el riesgo de las criaturas cercanas), se reparte en **roles** (4 rescatadores y 2 guardianes) y no termina su turno junto a criaturas si puede evitarlo. Detalle en `docs/diseno_agentes.md`.
+
+Comparación con `batch_run`, 200 partidas por estrategia (`servidor/comparacion.py`):
+
+| | Aleatoria | Mejorada |
+|---|---|---|
+| Victorias | 0 % | **43.5 %** |
+| Pilotos rescatados (promedio) | 0.0 | **5.0** |
+| Pilotos perdidos (promedio) | 1.0 | 2.4 |
+| Daño al casco (promedio) | 23.9 | **17.9** |
+| Turnos (promedio) | 24.2 | 60.1 |
+
+![Comparación de estrategias](docs/datos/resumen.png)
+
+La aleatoria casi siempre pierde por despresurización en unos 24 turnos; la mejorada controla el daño, dura más del doble y gana casi la mitad de las partidas. Tablas completas en `docs/datos/resumen.csv` y `docs/datos/comparacion.csv`.
+
+**¿Por qué esos valores y no otros?** Con `servidor/sensibilidad.py` cambiamos un parámetro a la vez (valor de los aliens frente a los rescates, preferencia por el rol, número de rescatadores y λ) y jugamos 200 partidas por valor. Los valores elegidos dan el mayor porcentaje de victorias (o empatan con el mejor); el que más influye es el equilibrio entre contener aliens y rescatar. Detalle y explicación de los resultados en `docs/diseno_agentes.md` (sección 5.5).
+
+![Sensibilidad](docs/datos/sensibilidad.png)
 
 ## Equivalencias con el juego original
 | Flash Point | Estación |
@@ -138,3 +162,7 @@ Todos los modelos son de [Quaternius](https://quaternius.com/) y se usan bajo li
 | [Ultimate Monsters](https://sketchfab.com/3d-models/ultimate-monsters-pack-fd72e114d119488da71fe3a16f216c4f) | Criaturas Fish, Glub Evolved y Squidle; espora GreenSpikyBlob |
 | [Ultimate Space Kit](https://opengameart.org/content/ultimate-space-kit-by-quaternius) | Escuadrón (Astronaut) y Prototipos M (Mech). Convertidos de .glb a FBX con Blender |
 | [Sci-Fi Essentials Kit](https://quaternius.com/packs/scifiessentialskit.html) | Objetos de decoración (pendiente) |
+
+Tipografía del HUD: [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) de Google Fonts, licencia SIL Open Font License (`Assets/Resources/Fuentes/OFL.txt`).
+
+Música de fondo: "Ambient Music" de mfcc en [Pixabay](https://pixabay.com/music/) (pieza 632952), bajo la [licencia de contenido de Pixabay](https://pixabay.com/service/license-summary/) (`Assets/Resources/Musica/`). Los efectos de sonido se generan por código en `SonidosEstacion.cs`.
