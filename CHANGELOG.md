@@ -7,6 +7,8 @@ y el proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 02/12/2026
+
 ### Added
 - Formato JSON y interfaz del modelo para la versión 0.3.0: rol, objetivo y ruta de cada agente, eventos de rol y reclamo, ruta con Dijkstra y riesgo, tareas reclamadas y comparación con batch_run (01/12/2026).
 - Modelo con rutas de menor costo (Dijkstra con costo en PA y riesgo), reclamo de tareas, DataCollector y comparación de estrategias con batch_run en `servidor/comparacion.py` (01/12/2026).
