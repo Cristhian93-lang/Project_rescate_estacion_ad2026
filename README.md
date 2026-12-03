@@ -52,6 +52,9 @@ pierde su proyecto; si se rescatan 7, la misión es un éxito.
 
 La comunicación entre el servidor y Unity está descrita en `docs/formato_json.md` y la interfaz entre el modelo y los agentes en `docs/interfaz_modelo.md`.
 
+## Video
+[Video de la simulación en YouTube](https://youtu.be/CdxhP0-VZR4): una partida con la estrategia aleatoria y otra con la mejorada.
+
 ## Estrategias y resultados
 - **Aleatoria** (`servidor/agentes.py`): agente reactivo simple; en cada acción escoge al azar una acción válida que pueda pagar.
 - **Mejorada** (`servidor/agentes_mejorados.py`): agente basado en utilidad. Elige su tarea con **utilidad = valor × urgencia / costo en PA**, la **reclama** para que dos agentes no vayan a lo mismo (red de contratos / memoria compartida), llega con la **ruta de menor costo** (Dijkstra con costo en PA más el riesgo de las criaturas cercanas), se reparte en **roles** (4 rescatadores y 2 guardianes) y no termina su turno junto a criaturas si puede evitarlo. Detalle en `docs/diseno_agentes.md`.
@@ -150,7 +153,7 @@ El título del PR usa el mismo formato que los commits.
 ## Uso de inteligencia artificial
 Declaración del uso de inteligencia artificial en el proyecto, como pide el curso.
 
-**Cristhian (Claude, de Anthropic):** apoyo en los documentos del formato JSON y de la interfaz entre el modelo y los agentes, en algunos scripts de Unity y en el servidor de prueba.
+El equipo usó **Claude (de Anthropic)** como apoyo en los documentos del formato JSON y de la interfaz entre el modelo y los agentes, en algunos scripts de Unity, en el servidor de prueba y en el análisis de sensibilidad.
 
 ## Créditos de assets
 Todos los modelos son de [Quaternius](https://quaternius.com/) y se usan bajo licencia CC0.
@@ -161,7 +164,6 @@ Todos los modelos son de [Quaternius](https://quaternius.com/) y se usan bajo li
 | [Ultimate Modular Sci-Fi](https://quaternius.com/packs/ultimatemodularscifi.html) | Muros, ventanas, compuertas, columnas y decoración del laboratorio |
 | [Ultimate Monsters](https://sketchfab.com/3d-models/ultimate-monsters-pack-fd72e114d119488da71fe3a16f216c4f) | Criaturas Fish, Glub Evolved y Squidle; espora GreenSpikyBlob |
 | [Ultimate Space Kit](https://opengameart.org/content/ultimate-space-kit-by-quaternius) | Escuadrón (Astronaut) y Prototipos M (Mech). Convertidos de .glb a FBX con Blender |
-| [Sci-Fi Essentials Kit](https://quaternius.com/packs/scifiessentialskit.html) | Objetos de decoración (pendiente) |
 
 Tipografía del HUD: [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch) de Google Fonts, licencia SIL Open Font License (`Assets/Resources/Fuentes/OFL.txt`).
 
